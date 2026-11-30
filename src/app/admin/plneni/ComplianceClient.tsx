@@ -48,7 +48,7 @@ function BozpCell({ b }: { b: ComplianceRow['bozp'] }) {
   }
 }
 
-export function ComplianceClient({ rows: allRows }: { rows: ComplianceRow[] }) {
+export function ComplianceClient({ rows: allRows, onShowContracts }: { rows: ComplianceRow[]; onShowContracts?: () => void }) {
   const profiles = useProfiles()
   const isActive = useIsActive()
   // neaktivní uživatelé nemají co plnit
@@ -131,7 +131,11 @@ export function ComplianceClient({ rows: allRows }: { rows: ComplianceRow[] }) {
                       </span>
                     </Link>
                   </td>
-                  <td className="px-4 py-3"><DocsCell doc={docOf(r.id)} c={r.contract} /></td>
+                  <td className="px-4 py-3">
+                    {onShowContracts
+                      ? <button type="button" onClick={onShowContracts} title="Otevřít Přehled smluv" className="text-left hover:opacity-80"><DocsCell doc={docOf(r.id)} c={r.contract} /></button>
+                      : <DocsCell doc={docOf(r.id)} c={r.contract} />}
+                  </td>
                   <td className="px-4 py-3">
                     {r.directives.missing.length === 0
                       ? <span className="text-[12px] text-navy/60">✓ {r.directives.acknowledged}/{r.directives.required}</span>
