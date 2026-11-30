@@ -11,7 +11,7 @@ Podrobnosti ke každé oblasti jsou v kapitolách 1–7.
 | | \* předávací protokol jen kdo má přidělený majetek · \*\* nájem jen kdo má kancelář (remote = netýká se) | |
 | | Po změně mzdy musí být nový mzdový výměr (jinak ✕ + úkol HR na Dashboardu) | `lastSalaryChangeOf` v `src/lib/hr/documents-client.ts` |
 | Předávací protokol | Šablona s tabulkou majetku vyplněnou z Admin → Majetek | `tpl-4` v `mock-data.ts` |
-| Deaktivace | K datu (poslední den aktivní), pak se skryje všude — Tým, Dashboard, plnění, smlouvy, směrnice, odměny, pásky, faktury, přihlášení; upozorní na majetek k vrácení; návrat = nové období | `src/lib/user-status-client.ts` |
+| Deaktivace / aktivace | Obojí k datu: deaktivace = poslední den aktivní, aktivace = od prvního dne návratu; naplánované jde zrušit. Deaktivovaný (poslední den aktivní), pak se skryje všude — Tým, Dashboard, plnění, smlouvy, směrnice, odměny, pásky, faktury, přihlášení; upozorní na majetek k vrácení; návrat = nové období | `src/lib/user-status-client.ts` |
 | Smlouvy ze šablony | Návrh → jednatel → uživatel → podepsáno; podpis přes DocuSeal (uloží se číslo podpisu a otisk); zmrazené znění; PDF pro HR i uživatele | `src/lib/contract-flow-client.ts` |
 | Jednatel | Vybírá se v Smlouvy → Vizuál PDF; smlouvy mu chodí do Dashboardu, e-mailem a do Můj účet → Dokumenty | `src/lib/contract-signatory.ts` |
 | Oprávnění ke smlouvám | Upravit (jen nepodepsanou) a smazat smí jen HR; podepsanou nejde upravit | `isLocked` |

@@ -49,6 +49,7 @@ Uživatele **nemažeme**. Když skončí, HR ho v Admin panel → Uživatelé **
 
 Pravidla:
 - Deaktivovat / aktivovat smí jen HR (role ADMIN). Akce se loguje (kdo, kdy).
+- **Obojí k datu:** deaktivace = poslední den spolupráce (do něj včetně aktivní, od dalšího dne neaktivní); aktivace = první den návratu (do té doby neaktivní, od toho dne aktivní). Naplánované jde zrušit. Stav se vždy dopočítá z období (`activeOn`), takže se změna projeví sama v daný den — v ostré verzi stejně (výpočet z dat, ne noční job).
 - **Neaktivní se nepřihlásí** — backend odmítne přihlášení (Google SSO) i platnou session; v demu je jen zašedlý v přepínači rolí.
 - Neaktivní se **nezobrazuje** v Týmu, na Dashboardu (narozeniny, výročí, nováčci, ani na Slack), v Přehledu plnění, Přehledu smluv ani v počtech „X / N potvrdilo“ u směrnic. Nedostává notifikace, úkoly ani nové směrnice.
 - **Data zůstávají**: smlouvy, dokumenty, výplatní pásky, faktury, majetek, historie. HR je vidí v Admin → Uživatelé → Neaktivní. Doba uchování podle GDPR / zákona (např. mzdové doklady), pak anonymizace — k rozhodnutí.

@@ -63,7 +63,7 @@ export function deactivateUser(id: string, startDate: Date, end: string, endReas
 export function reactivateUser(id: string, startDate: Date, start: string) {
   const map = loadUserStatuses()
   const st = statusOf(map, id, startDate)
-  write({ ...map, [id]: { active: true, periods: [...st.periods, { start, end: null }] } })
+  write({ ...map, [id]: { active: start <= iso(new Date()), periods: [...st.periods, { start, end: null }] } })
 }
 
 export function useUserStatuses() {
@@ -85,6 +85,18 @@ export function useUserStatuses() {
 export function useIsActive() {
   const map = useUserStatuses()
   return (id: string) => (map[id] ? activeOn(map[id]) : true)
+}
+/** Naplánovaný návrat (aktivace od data v budoucnu) — datum, nebo null. */
+export function scheduledStart(st: UserStatus, day = iso(new Date())): string | null {
+  const last = st.periods[st.periods.length - 1]
+  return last && last.start > day ? last.start : null
+}
+/** Zrušit naplánovaný návrat (ještě nenastoupil). */
+export function cancelReactivation(id: string, startDate: Date) {
+  const map = loadUserStatuses()
+  const st = statusOf(map, id, startDate)
+  if (!scheduledStart(st)) return
+  write({ ...map, [id]: { active: false, periods: st.periods.slice(0, -1) } })
 }
 /** Zrušit naplánovanou deaktivaci (ještě neskončil). */
 export function cancelDeactivation(id: string, startDate: Date) {
