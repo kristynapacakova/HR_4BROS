@@ -10,6 +10,10 @@ import { DoneBurst, GiftBox } from './DashboardAnimations'
 import { bozpStatus } from '@/lib/hr/model'
 import { computePayNext, loadPaySchedule, PAY_SCHEDULE_CHANGED_EVENT, type PayNext } from '@/lib/pay-schedule'
 import { useIsActive } from '@/lib/user-status-client'
+import { useFlowContracts } from '@/lib/contract-flow-client'
+import { useDocuments } from '@/lib/hr/documents-client'
+import { DOC_KINDS } from '@/lib/hr/documents'
+import { loadSignatory } from '@/lib/contract-signatory'
 
 /**
  * Dashboard pro zaměstnance a OSVČ: navy hlavička s úkoly a odpočtem do faktury/výplaty,
@@ -54,6 +58,25 @@ function usePeople() {
 /** Úkoly ze serveru + fotka a BOZP, které se poznají až v prohlížeči */
 function useTodos(data: EmployeeDashData) {
   const profiles = useProfiles()
+  // smlouvy a dokumenty (živě z prohlížeče, dokud není databáze)
+  const flow = useFlowContracts()
+  const { kindOf } = useDocuments()
+  const isActive = useIsActive()
+  const [signatoryId, setSignatoryId] = useState<string | null>(null)
+  useEffect(() => { setSignatoryId(loadSignatory()?.id ?? null) }, [])
+  const contractTodos: EmployeeDashData['todos'] = []
+  const toSign = flow.filter(c => c.personId === data.meId && c.status === 'PENDING_EMPLOYEE')
+  toSign.forEach(c => contractTodos.push({ id: `sign-${c.id}`, label: `Podepiš: ${c.templateName}`, hint: 'Smlouvu podepíšeš elektronicky v Můj účet → Dokumenty', href: '/profile?tab=dokumenty' }))
+  if (signatoryId && signatoryId === data.meId) {
+    const n = flow.filter(c => c.status === 'PENDING_MANAGEMENT').length
+    if (n) contractTodos.push({ id: 'sign-company', label: `Podepiš za firmu ${n} ${plural(n, 'smlouvu', 'smlouvy', 'smluv')}`, hint: 'Jsi nastavený jako jednatel · Můj účet → Dokumenty', href: '/profile?tab=dokumenty' })
+  }
+  const me = DEMO_TEAM.find(m => m.id === data.meId)
+  if (me?.role === 'ADMIN') {
+    const wage = DOC_KINDS.find(k => k.key === 'wage')!
+    DEMO_TEAM.filter(m => isActive(m.id) && kindOf(m, wage) === 'outdated').forEach(m =>
+      contractTodos.push({ id: `wage-${m.id}`, label: `Vystav nový mzdový výměr: ${m.name}`, hint: 'Změnila se mzda — výměr musí odpovídat', href: '/admin/smlouvy' }))
+  }
   const [extra, setExtra] = useState<EmployeeDashData['todos']>([])
   useEffect(() => {
     const list: EmployeeDashData['todos'] = []
@@ -73,7 +96,7 @@ function useTodos(data: EmployeeDashData) {
     })
     setExtra(list)
   }, [data.meId, data.bozpCompletedAt, data.bozpRequired, profiles])
-  return [...data.todos, ...extra]
+  return [...contractTodos, ...data.todos, ...extra]
 }
 
 function useGreeting() {

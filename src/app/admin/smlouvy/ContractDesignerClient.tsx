@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { RotateCcw, Save, Eye } from 'lucide-react'
-import { CONTRACT_TEMPLATES, DEMO_CONTRACTS } from '@/lib/mock-data'
+import { CONTRACT_TEMPLATES, DEMO_CONTRACTS, DEMO_TEAM } from '@/lib/mock-data'
 import { contractDocModel } from '@/lib/print-contract'
 import { DOC_COMPANY_DEFAULT, openContractDocPrint } from '@/lib/contract-doc'
 import { ContractDocPreview } from '@/components/ContractDocPreview'
@@ -24,7 +24,8 @@ export interface ContractDesign {
   companyName: string
   companyAddress: string
   companyIco: string
-  /** kdo za firmu podepisuje smlouvy (jednatel) */
+  /** kdo za firmu podepisuje smlouvy (jednatel) — uživatel z týmu; dostane smlouvy k podpisu do Dashboardu a e-mailem */
+  signatoryId?: string
   signatoryName?: string
   typo: {
     heading: TypographyStyle
@@ -129,10 +130,18 @@ export function ContractDesignerClient() {
         <div className="bg-white border border-[rgba(13,33,79,0.14)] p-5 space-y-3">
           <h3 className="font-headline text-navy text-[15px]" style={{ fontWeight: 600 }}>Údaje firmy</h3>
           <p className="text-xs text-navy/55 -mt-2">Propíšou se do smluvních stran a patičky každé strany.</p>
-          {([['companyName', 'Obchodní firma'], ['companyIco', 'IČO'], ['companyAddress', 'Sídlo'], ['signatoryName', 'Za firmu podepisuje (jednatel)']] as const).map(([k, l]) => (
+          <label className="block">
+            <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-navy/60 mb-1">Za firmu podepisuje (jednatel)</span>
+            <select value={design.signatoryId ?? ''} onChange={e => { const m = DEMO_TEAM.find(x => x.id === e.target.value); update({ signatoryId: m?.id ?? '', signatoryName: m?.name ?? '' }) }} className={input}>
+              <option value="">— vyber jednatele —</option>
+              {DEMO_TEAM.map(m => <option key={m.id} value={m.id}>{m.name} — {m.position}</option>)}
+            </select>
+            <span className="block text-[11px] text-navy/50 mt-1">Smlouvy odeslané k podpisu mu přijdou do Dashboardu (Čeká na tebe) a e-mailem.</span>
+          </label>
+          {([['companyName', 'Obchodní firma'], ['companyIco', 'IČO'], ['companyAddress', 'Sídlo']] as const).map(([k, l]) => (
             <label key={k} className="block">
               <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-navy/60 mb-1">{l}</span>
-              <input value={design[k] ?? ''} placeholder={k === 'signatoryName' ? 'jméno jednatele' : undefined} onChange={e => update({ [k]: e.target.value } as Partial<ContractDesign>)} className={input} />
+              <input value={design[k] ?? ''} onChange={e => update({ [k]: e.target.value } as Partial<ContractDesign>)} className={input} />
             </label>
           ))}
           <div className="flex items-center gap-3 pt-1">

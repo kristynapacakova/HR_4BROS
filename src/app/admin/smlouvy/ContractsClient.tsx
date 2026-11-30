@@ -175,7 +175,7 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
     const c = contracts.find(x => x.id === id)
     if (!c) return
     if (c.status === 'DRAFT') sendToManagement(c)
-    else if (c.status === 'PENDING_MANAGEMENT') signAsManagement(c, loadDesign().signatoryName?.trim() || 'Jednatel Four Bros s.r.o.')
+    else if (c.status === 'PENDING_MANAGEMENT') signAsManagement(c, loadDesign().signatoryName?.trim() || 'Jednatel Four Bros s.r.o.') // demo: za jednatele
     else if (c.status === 'PENDING_EMPLOYEE') signAsEmployee(c)
   }
 

@@ -2,7 +2,7 @@ import { FileText, Download, FileCheck, Clock } from 'lucide-react'
 import { DEMO_DOCUMENTS, DEMO_CONTRACTS, CONTRACT_TEMPLATES, DEMO_TEAM } from '@/lib/mock-data'
 import { PayslipYearPicker } from '@/app/documents/PayslipYearPicker'
 import { MyContracts } from './MyContracts'
-import { DocumentsSigningClient } from '@/app/documents/DocumentsSigningClient'
+import { DocumentsSigningClient, CompanySigningPanel } from '@/app/documents/DocumentsSigningClient'
 
 const TAG_LABEL: Record<string, string> = {
   SMLOUVA: 'Smlouva',
@@ -67,6 +67,9 @@ export function DocumentsPanel({ isHPP, personId }: { isHPP: boolean; personId?:
 
   return (
     <div className="space-y-6">
+
+      {/* Jednatel: smlouvy k podpisu za firmu */}
+      <CompanySigningPanel personId={personId} templates={CONTRACT_TEMPLATES} />
 
       {/* Smlouvy čekající na podpis zaměstnance */}
       <DocumentsSigningClient

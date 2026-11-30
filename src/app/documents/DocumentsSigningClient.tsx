@@ -1,21 +1,24 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Contract, ContractTemplate, DEMO_TEAM } from '@/lib/mock-data'
 import { ESignField } from '@/components/ESignField'
 import type { ESignResult } from '@/lib/esign'
 import { flowDocModel, printFlowContract } from '@/lib/print-contract'
-import { useFlowContracts, signAsEmployee } from '@/lib/contract-flow-client'
+import { useFlowContracts, signAsEmployee, signAsManagement, type FlowContract } from '@/lib/contract-flow-client'
+import { loadSignatory, type Signatory } from '@/lib/contract-signatory'
 import { useContractTemplates } from '@/lib/contract-template-client'
 import { ContractDocPreview } from '@/components/ContractDocPreview'
 import { X, FileText, Download, ShieldCheck, BadgeCheck } from 'lucide-react'
 
 /** Přečíst smlouvu a podepsat přes DocuSeal (stejné podpisové pole jako u směrnic). */
-function SignModal({ contract, template, onSign, onClose }: {
+function SignModal({ contract, template, onSign, onClose, signer }: {
   contract: Contract
   template: ContractTemplate | undefined
   onSign: (r: ESignResult) => void
   onClose: () => void
+  /** kdo podepisuje — výchozí je uživatel ze smlouvy; jednatel podepisuje za firmu */
+  signer?: { name: string; email: string }
 }) {
   const docModel = useMemo(() => flowDocModel(contract, template ? [template] : []), [contract, template])
   const person = DEMO_TEAM.find(m => m.name === contract.employeeName)
@@ -41,7 +44,7 @@ function SignModal({ contract, template, onSign, onClose }: {
             documentId={contract.id}
             documentTitle={contract.templateName}
             documentHtml={JSON.stringify(docModel)}
-            signer={{ name: contract.employeeName, email: person?.email ?? '' }}
+            signer={signer ?? { name: contract.employeeName, email: person?.email ?? '' }}
             what="smlouvu"
             done={done ? { signedAt: done.signedAt, submissionId: done.submissionId, documentHash: done.documentHash } : null}
             onSigned={r => { setDone(r); onSign(r) }}
@@ -142,6 +145,45 @@ export function DocumentsSigningClient({ contracts = [], templates: baseTemplate
           onSign={(r) => doSign(signing.id, r)}
           onClose={() => setSigning(null)}
         />
+      )}
+    </div>
+  )
+}
+
+/** Jednatel: smlouvy čekající na podpis za firmu (zobrazí se jen jednateli nastavenému v Vizuál PDF). */
+export function CompanySigningPanel({ personId, templates: baseTemplates }: { personId?: string; templates: ContractTemplate[] }) {
+  const templates = useContractTemplates(baseTemplates)
+  const flow = useFlowContracts()
+  const [signatory, setSignatory] = useState<Signatory | null>(null)
+  useEffect(() => { setSignatory(loadSignatory()) }, [])
+  const [signing, setSigning] = useState<FlowContract | null>(null)
+  if (!signatory || signatory.id !== personId) return null
+  const pending = flow.filter(c => c.status === 'PENDING_MANAGEMENT')
+  return (
+    <div className="bg-white border border-[rgba(13,33,79,0.14)] overflow-hidden">
+      <div className="px-6 py-4 border-b border-[rgba(13,33,79,0.08)] flex items-center gap-2">
+        <h3 className="font-headline font-semibold text-navy">K podpisu za firmu</h3>
+        <span className="text-xs text-navy/50">jsi nastavený jako jednatel</span>
+        {pending.length > 0 && <span className="ml-auto text-[10px] font-bold uppercase tracking-[0.06em] bg-gold text-navy px-1.5 py-0.5">{pending.length} čeká</span>}
+      </div>
+      {pending.length === 0
+        ? <p className="px-6 py-6 text-sm text-navy/50">Žádná smlouva teď nečeká na tvůj podpis.</p>
+        : <ul className="divide-y divide-[rgba(13,33,79,0.06)]">
+            {pending.map(c => (
+              <li key={c.id} className="px-6 py-3.5 flex items-center gap-4">
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-navy truncate">{c.templateName} — {c.employeeName}</span>
+                  <span className="block text-xs text-navy/50">Odesláno {c.sentToManagementAt ? new Date(c.sentToManagementAt).toLocaleDateString('cs-CZ') : ''} · po tvém podpisu půjde uživateli</span>
+                </span>
+                <button onClick={() => setSigning(c)} className="flex-shrink-0 px-4 py-2 bg-navy text-white text-sm font-semibold hover:bg-violet">Přečíst a podepsat</button>
+              </li>
+            ))}
+          </ul>}
+      {signing && (
+        <SignModal contract={signing} template={templates.find(t => t.id === signing.templateId)}
+          signer={{ name: signatory.name, email: signatory.email }}
+          onSign={r => signAsManagement(signing, signatory.name, r)}
+          onClose={() => setSigning(null)} />
       )}
     </div>
   )

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { DEMO_ADMIN, DEMO_TEAM, type Contract, type ContractTemplate } from './mock-data'
 import type { DocCompany } from './contract-doc'
 import { pushNotification } from './notifications-client'
+import { loadSignatory } from './contract-signatory'
 import type { StoredContract } from './contract-file-client'
 
 /**
@@ -24,6 +25,8 @@ export interface FlowContract extends Contract {
   company?: DocCompany
   /** archivováno (jen HR) — nezapočítává se, jde dohledat */
   archivedAt?: Date | null
+  /** důkaz podpisu jednatele z DocuSeal */
+  managementSignature?: { submissionId: string; documentHash: string; provider: string }
   /** důkaz podpisu uživatele z DocuSeal */
   employeeSignature?: { submissionId: string; documentHash: string; provider: string }
 }
@@ -83,14 +86,20 @@ export function updateFlowContract(id: string, patch: Partial<FlowContract>, see
 
 const personOf = (c: FlowContract) => DEMO_TEAM.find(m => m.id === c.personId)
 
+/** Odeslat jednateli → notifikace + e-mail jednateli (nastavený v Vizuál PDF → Údaje firmy). */
 export function sendToManagement(c: FlowContract) {
   updateFlowContract(c.id, { status: 'PENDING_MANAGEMENT', sentToManagementAt: new Date() }, c)
+  const s = loadSignatory()
+  if (s) pushNotification({ recipientEmail: s.email, title: 'Smlouva k podpisu za firmu', body: `${c.templateName} — ${c.employeeName}. Podepiš ji v Můj účet → Dokumenty.`, href: '/profile?tab=dokumenty' })
 }
 
 /** Jednatel podepsal → smlouva jde uživateli k podpisu + notifikace. */
-export function signAsManagement(c: FlowContract, signer: string) {
+export function signAsManagement(c: FlowContract, signer: string, r?: { submissionId: string; documentHash: string; provider: string }) {
   const now = new Date()
-  updateFlowContract(c.id, { status: 'PENDING_EMPLOYEE', managementSignedAt: now, managementSignedBy: signer, sentToEmployeeAt: now }, c)
+  updateFlowContract(c.id, {
+    status: 'PENDING_EMPLOYEE', managementSignedAt: now, managementSignedBy: signer, sentToEmployeeAt: now,
+    ...(r ? { managementSignature: { submissionId: r.submissionId, documentHash: r.documentHash, provider: r.provider } } : {}),
+  }, c)
   const p = personOf(c)
   if (p) pushNotification({ recipientEmail: p.email, title: 'Máš smlouvu k podpisu', body: `${c.templateName} — najdeš ji v Můj účet → Dokumenty.`, href: '/profile?tab=dokumenty' })
 }

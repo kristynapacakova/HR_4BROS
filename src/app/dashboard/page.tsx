@@ -120,13 +120,12 @@ export default async function DashboardPage() {
   if (isAdmin) {
     const fb = DEMO_FEEDBACK.filter(f => f.status === 'NEW').length
     if (fb) roleTodos.push({ id: 'hr-fb', label: `Přečti ${n(fb, 'novou zprávu', 'nové zprávy', 'nových zpráv')} ve schránce důvěry`, hint: 'Anonymní i podepsané', href: '/admin/feedback' })
-    // Smlouvy podle modelu — k podpisu za firmu, končící a skončené
+    // Smlouvy podle modelu — končící a skončené
     const src = getHrSource()
     const [people, contracts, directives, acknowledgements, bozp] = await Promise.all([src.people(), src.contracts(), src.directives(), src.acknowledgements(), src.bozpTrainings()])
     const all: PersonCompliance[] = people.map(p => complianceOf(p, { contracts, directives, acknowledgements, bozp }))
     const count = (k: string) => all.filter(c => c.issues.some(i => i.kind === k)).length
-    const toSign = count('CONTRACT_COMPANY')
-    if (toSign) roleTodos.push({ id: 'hr-sign', label: `Podepiš ${n(toSign, 'smlouvu', 'smlouvy', 'smluv')} za firmu`, hint: 'Čekají na podpis vedení', href: '/admin/smlouvy' })
+    // za firmu podepisuje jednatel (úkol mu naskočí na Dashboardu), HR ne
     const ending = count('CONTRACT_ENDING') + count('CONTRACT_ENDED')
     if (ending) roleTodos.push({ id: 'hr-exp-c', label: `Vyřeš ${n(ending, 'smlouvu, která končí', 'smlouvy, které končí', 'smluv, které končí')}`, hint: 'Na dobu určitou — prodloužit, nebo ukončit', href: '/admin/plneni' })
     const withIssues = all.filter(c => c.issues.some(i => i.owner === 'person')).length
