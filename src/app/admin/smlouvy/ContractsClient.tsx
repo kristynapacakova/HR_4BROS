@@ -1,7 +1,7 @@
 'use client'
 
 import { ContractOverview } from './ContractOverview'
-import { useState, useRef, useMemo } from 'react'
+import { useState, useRef, useMemo, useEffect } from 'react'
 import { Contract, ContractTemplate, ContractStatus, DEMO_TEAM } from '@/lib/mock-data'
 import { ContractDetailModal } from './ContractDetailModal'
 import { ContractDesignerClient } from './ContractDesignerClient'
@@ -11,6 +11,7 @@ import { placeholderLabel } from '@/lib/contract-doc'
 import { ContractDocPreview } from '@/components/ContractDocPreview'
 import { TemplateEditor } from './TemplateEditor'
 import { useAssets, assetsOf } from '@/lib/asset-client'
+import { personDataForContract, fillProfileFromContract } from '@/lib/profile-data-client'
 import { escapeHtml } from '@/lib/letterhead'
 import { useFlowContracts, addFlowContract, editFlowContract, removeFlowContract, isLocked, sendToManagement, signAsManagement, signAsEmployee, type FlowContract } from '@/lib/contract-flow-client'
 import { CONTRACT_DOC_TYPES } from '@/lib/contract-file-client'
@@ -155,6 +156,11 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
   const [createEmployee, setCreateEmployee] = useState('') // id uživatele
   const [createDocType, setCreateDocType] = useState('HPP')
   const createPerson = DEMO_TEAM.find(m => m.id === createEmployee)
+  // údaje uživatele do smlouvy — předvyplní se z profilu; co v profilu chybí, se tam ze smlouvy doplní
+  const [pd, setPd] = useState({ birthday: '', address: '', icoNumber: '', businessAddress: '' })
+  useEffect(() => { setPd(createEmployee ? personDataForContract(createEmployee) : { birthday: '', address: '', icoNumber: '', businessAddress: '' }) }, [createEmployee])
+  const fmtBirth = (iso: string) => (iso ? new Date(iso).toLocaleDateString('cs-CZ') : '')
+  const personValues = () => ({ DATUM_NAROZENI: fmtBirth(pd.birthday), BYDLISTE: pd.address, ICO: pd.icoNumber, MISTO_PODNIKANI: pd.businessAddress })
   // předávací protokol: řádky tabulky z Majetku vybraného uživatele
   const allAssets = useAssets()
   const assetRowsHtml = createPerson ? assetsOf(allAssets, createPerson.id).map(a =>
@@ -165,9 +171,9 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
   const draftModel = useMemo(() => createTemplate ? contractDocModel({
     id: 'draft', templateId: createTemplate.id, templateName: createTemplate.name, employeeId: 'new', employeeName: createPerson?.name ?? '',
     status: 'DRAFT', createdAt: new Date(), sentToManagementAt: null, managementSignedAt: null, managementSignedBy: null,
-    sentToEmployeeAt: null, employeeSignedAt: null, values: withAuto({ ...createValues, JMENO: createValues.JMENO || createPerson?.name || '' }), notes: null,
+    sentToEmployeeAt: null, employeeSignedAt: null, values: withAuto({ ...personValues(), ...createValues, JMENO: createValues.JMENO || createPerson?.name || '' }), notes: null,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, createTemplate) : null, [createTemplate, createPerson, createValues, assetRowsHtml])
+  }, createTemplate) : null, [createTemplate, createPerson, createValues, assetRowsHtml, pd])
 
   const filtered = filter === 'ALL' ? contracts : contracts.filter(c => c.status === filter)
 
@@ -216,8 +222,9 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
     if (editingId) {
       editFlowContract(editingId, {
         employeeId: createPerson.id, employeeName: createPerson.name, personId: createPerson.id, docType: createDocType,
-        values: withAuto({ ...createValues, JMENO: createValues.JMENO || createPerson.name }), notes: createNotes || null,
+        values: withAuto({ ...personValues(), ...createValues, JMENO: createValues.JMENO || createPerson.name }), notes: createNotes || null,
       })
+      fillProfileFromContract(createPerson.id, pd)
       setEditingId(null)
       setCreateStep(null)
       setFilter('DRAFT')
@@ -238,12 +245,13 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
       managementSignedBy: null,
       sentToEmployeeAt: null,
       employeeSignedAt: null,
-      values: withAuto({ ...createValues, JMENO: createValues.JMENO || createPerson.name }),
+      values: withAuto({ ...personValues(), ...createValues, JMENO: createValues.JMENO || createPerson.name }),
       notes: createNotes || null,
       // zmrazit znění šablony a údaje firmy
       snapshot: { ...createTemplate, createdAt: undefined } as unknown as FlowContract['snapshot'],
       company: companyFromDesign(),
     })
+    fillProfileFromContract(createPerson.id, pd)
     setCreateStep(null)
     setFilter('DRAFT')
   }
@@ -504,6 +512,25 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
                 ))}
               </select>
             </div>
+            {createPerson && (
+              <div className="bg-alice/60 px-3 py-3 space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-navy/60">Údaje uživatele do smlouvy</p>
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+                  <label className="block"><span className="block text-xs font-medium text-slate-500 mb-1">Datum narození</span>
+                    <input type="date" className="input" value={pd.birthday} onChange={e => setPd(p => ({ ...p, birthday: e.target.value }))} /></label>
+                  {createPerson.employmentType === 'ICO' ? (<>
+                    <label className="block"><span className="block text-xs font-medium text-slate-500 mb-1">IČO</span>
+                      <input className="input" value={pd.icoNumber} onChange={e => setPd(p => ({ ...p, icoNumber: e.target.value }))} /></label>
+                    <label className="block xl:col-span-2"><span className="block text-xs font-medium text-slate-500 mb-1">Místo podnikání</span>
+                      <input className="input" value={pd.businessAddress} onChange={e => setPd(p => ({ ...p, businessAddress: e.target.value }))} /></label>
+                  </>) : (
+                    <label className="block"><span className="block text-xs font-medium text-slate-500 mb-1">Bydliště</span>
+                      <input className="input" value={pd.address} onChange={e => setPd(p => ({ ...p, address: e.target.value }))} placeholder="ulice, PSČ, město" /></label>
+                  )}
+                </div>
+                <p className="text-[11px] text-navy/50">Předvyplněno z Můj účet. Co tam chybí, se po uložení smlouvy doplní do profilu uživatele.</p>
+              </div>
+            )}
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">Druh dokumentu (sloupec v Přehledu smluv)</label>
               <select value={createDocType} onChange={e => setCreateDocType(e.target.value)} className="input">

@@ -5,7 +5,7 @@ import { Eye, Download, X, Check } from 'lucide-react'
 import { DEMO_TEAM, type PersonRecord } from '@/lib/mock-data'
 import { loadPersonOverrides, PERSON_OVERRIDE_CHANGED_EVENT, type PersonOverride } from '@/lib/person-admin-client'
 import {
-  officeInvoicesFor, useOfficeInvoiceStatuses, OFFICE_INVOICE_STATUS_LABEL, SUPPLIER,
+  officeInvoicesFor, useOfficeInvoiceStatuses, OFFICE_INVOICE_STATUS_LABEL, SUPPLIER, loadIssuedInvoices, freezeIssuedInvoices,
   type OfficeInvoice, type OfficeInvoiceStatus,
 } from '@/lib/fakturoid'
 
@@ -30,7 +30,9 @@ export function useOfficeInvoices(personId?: string): OfficeInvoice[] {
   const overrides = usePersonOverrides()
   const statuses = useOfficeInvoiceStatuses()
   const person = DEMO_TEAM.find(m => m.id === personId)
-  return person ? officeInvoicesFor(person, overrides[person.id], statuses) : []
+  const list = person ? officeInvoicesFor(person, overrides[person.id], statuses, new Date(), 12, typeof window !== 'undefined' ? loadIssuedInvoices() : {}) : []
+  useEffect(() => { freezeIssuedInvoices(list) })
+  return list
 }
 
 /** Klidná paleta: zaplacena = šedě ✓, nezaplacena = gold, po splatnosti = navy */

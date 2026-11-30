@@ -89,6 +89,20 @@ export function useOfficeInvoiceStatuses() {
 /** demo: kdo ještě nezaplatil fakturu za aktuální měsíc (Tomáš = ukázkový OSVČ) */
 const DEMO_UNPAID = ['t4', 't12', 't15']
 
+/* ── vystavené faktury jsou NEMĚNNÉ: při prvním vystavení se uloží položky i částky; změna částky platí až pro další měsíce ── */
+const ISSUED_KEY = 'fb-office-invoices-issued'
+type Frozen = Pick<OfficeInvoice, 'number' | 'issuedOn' | 'dueOn' | 'lines' | 'total'>
+export function loadIssuedInvoices(): Record<string, Frozen> {
+  try { return JSON.parse(localStorage.getItem(ISSUED_KEY) ?? '{}') } catch { return {} }
+}
+/** Uloží faktury, které ještě uložené nejsou (v ostré verzi = faktura vystavená ve Fakturoidu). */
+export function freezeIssuedInvoices(list: OfficeInvoice[]) {
+  const map = loadIssuedInvoices()
+  let changed = false
+  for (const i of list) if (!map[i.id]) { map[i.id] = { number: i.number, issuedOn: i.issuedOn, dueOn: i.dueOn, lines: i.lines, total: i.total }; changed = true }
+  if (changed) try { localStorage.setItem(ISSUED_KEY, JSON.stringify(map)) } catch { /* noop */ }
+}
+
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** Aktuální částky (úprava HR v Admin → Uživatelé má přednost před výchozí hodnotou). */
@@ -113,11 +127,9 @@ export function invoiceLinesFor(person: PersonRecord, override?: PersonOverride)
  */
 export function officeInvoicesFor(
   person: PersonRecord, override: PersonOverride | undefined, statuses: Record<string, StatusOverride>,
-  today = new Date(), months = 12,
+  today = new Date(), months = 12, frozenMap: Record<string, Frozen> = {},
 ): OfficeInvoice[] {
-  const lines = invoiceLinesFor(person, override)
-  if (!lines.length) return []
-  const total = lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0)
+  const currentLines = invoiceLinesFor(person, override)
   const out: OfficeInvoice[] = []
   const start = new Date(person.startDate.getFullYear(), person.startDate.getMonth(), 1)
   for (let i = 0; i < months; i++) {
@@ -126,13 +138,17 @@ export function officeInvoicesFor(
     const due = new Date(issued.getFullYear(), issued.getMonth(), 1 + OFFICE_INVOICE_DUE_DAYS)
     const month = issued.getMonth() + 1, year = issued.getFullYear()
     const id = `oi-${person.id}-${year}-${String(month).padStart(2, '0')}`
+    const frozen = frozenMap[id]
+    const lines = frozen?.lines ?? currentLines
+    if (!lines.length) continue
+    const total = frozen?.total ?? lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0)
     const ov = statuses[id]
     const defaultPaid = new Date(year, month - 1, 10) <= today && !(i === 0 && DEMO_UNPAID.includes(person.id))
     const paid = ov ? ov.status === 'PAID' : defaultPaid
     const paidOn = ov ? ov.paidOn : defaultPaid ? iso(new Date(year, month - 1, 10)) : null
     out.push({
       id, personId: person.id,
-      number: `K${year}${String(month).padStart(2, '0')}-${person.id.replace('t', '').padStart(3, '0')}`,
+      number: frozen?.number ?? `K${year}${String(month).padStart(2, '0')}-${person.id.replace('t', '').padStart(3, '0')}`,
       month, year, issuedOn: iso(issued), dueOn: iso(due), lines, total,
       status: paid ? 'PAID' : due < today ? 'OVERDUE' : 'UNPAID',
       paidOn: paid ? paidOn : null,

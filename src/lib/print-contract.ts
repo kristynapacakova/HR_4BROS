@@ -39,7 +39,7 @@ export function contractDocModel(contract: Contract, template: ContractTemplate 
         ]
       : [
           { rows: [['Obchodní firma:', company.name], ['IČO:', company.ico], ['Sídlo:', company.address], ['Zastoupená:', contract.managementSignedBy ?? (company.signatory || '[jméno jednatele]')]], alias: 'Zaměstnavatel' },
-          { rows: [['Jméno a příjmení:', contract.employeeName || '[Jméno a příjmení]'], ['Datum narození:', '[datum narození]'], ['Bydliště:', '[adresa]'], ...(v.POZICE ? [['Pozice:', v.POZICE] as [string, string]] : [])], alias: 'Zaměstnanec' },
+          { rows: [['Jméno a příjmení:', contract.employeeName || '[Jméno a příjmení]'], ['Datum narození:', v.DATUM_NAROZENI?.trim() || '[datum narození]'], ['Bydliště:', v.BYDLISTE?.trim() || '[adresa]'], ...(v.POZICE ? [['Pozice:', v.POZICE] as [string, string]] : [])], alias: 'Zaměstnanec' },
         ],
     lead: isAddendum ? 'Smluvní strany uzavírají tento dodatek:' : 'Smluvní strany uzavírají tuto smlouvu:',
     articles,

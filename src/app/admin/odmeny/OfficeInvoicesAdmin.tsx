@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Eye, Check, RotateCcw } from 'lucide-react'
 import { DEMO_TEAM } from '@/lib/mock-data'
-import { officeInvoicesFor, useOfficeInvoiceStatuses, setOfficeInvoicePaid, type OfficeInvoice } from '@/lib/fakturoid'
+import { officeInvoicesFor, useOfficeInvoiceStatuses, setOfficeInvoicePaid, loadIssuedInvoices, freezeIssuedInvoices, type OfficeInvoice } from '@/lib/fakturoid'
 import { useActiveInMonth } from '@/lib/user-status-client'
 import { OfficeInvoiceModal, OfficeInvoiceStatusTag, usePersonOverrides } from '@/components/OfficeInvoices'
 
@@ -22,7 +22,9 @@ export function OfficeInvoicesAdmin() {
   const ref = new Date(today.getFullYear(), today.getMonth() - offset, 1)
   const month = ref.getMonth() + 1, year = ref.getFullYear()
   const icos = DEMO_TEAM.filter(m => m.employmentType === 'ICO' && activeInMonth(m.id, year, month)).sort((a, b) => a.name.localeCompare(b.name, 'cs'))
-  const rows = icos.map(m => ({ m, inv: officeInvoicesFor(m, overrides[m.id], statuses, today, 24).find(i => i.month === month && i.year === year) }))
+  const frozenMap = typeof window !== "undefined" ? loadIssuedInvoices() : {}
+  const rows = icos.map(m => ({ m, inv: officeInvoicesFor(m, overrides[m.id], statuses, today, 24, frozenMap).find(i => i.month === month && i.year === year) }))
+  useEffect(() => { freezeIssuedInvoices(rows.map(r => r.inv).filter((x): x is OfficeInvoice => !!x)) })
   const issued = rows.filter(r => r.inv)
   const unpaid = issued.filter(r => r.inv!.status !== 'PAID')
 

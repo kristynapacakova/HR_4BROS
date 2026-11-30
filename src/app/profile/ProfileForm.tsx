@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { EMPLOYMENT_TYPES, DEMO_TEAM } from '@/lib/mock-data'
 import { loadTeamProfiles, saveTeamProfile, TEAM_PROFILE_CHANGED_EVENT, PERSONALITY_TYPES } from '@/lib/team-profile-client'
+import { loadProfileData, saveProfileData, PROFILE_DATA_CHANGED_EVENT } from '@/lib/profile-data-client'
 
 interface UserData {
   name: string | null
@@ -112,6 +113,20 @@ export function ProfileForm({ user, employment, layout = 'cards', isHr = false }
     }
   }, [teamMemberId])
 
+  // adresa, IČO a místo podnikání — doplňují se i ze smluv (Smlouvy → Nová ze šablony)
+  useEffect(() => {
+    if (!teamMemberId) return
+    const refresh = () => {
+      const d = loadProfileData(teamMemberId)
+      if (d.address) setFormData(p => ({ ...p, address: d.address! }))
+      if (d.icoNumber) setIcoNumber(d.icoNumber)
+      if (d.businessAddress) setBusinessAddress(d.businessAddress)
+    }
+    refresh()
+    window.addEventListener(PROFILE_DATA_CHANGED_EVENT, refresh)
+    return () => window.removeEventListener(PROFILE_DATA_CHANGED_EVENT, refresh)
+  }, [teamMemberId])
+
   const updatePersonality = (code: string) => {
     setPersonality(code)
     if (teamMemberId) saveTeamProfile(teamMemberId, { personality: code || null })
@@ -151,6 +166,7 @@ export function ProfileForm({ user, employment, layout = 'cards', isHr = false }
       if (nickname.trim()) localStorage.setItem(nickKey, nickname.trim())
       else localStorage.removeItem(nickKey)
     } catch { /* noop */ }
+    if (teamMemberId) saveProfileData(teamMemberId, { address: formData.address, icoNumber, businessAddress })
     await new Promise((r) => setTimeout(r, 600))
     setSaving(false)
     setSaved(true)
