@@ -90,7 +90,7 @@ function buildPeople(rows: PayslipRow[]): PersonYear[] {
   })
 }
 
-function MonthBars({ person, max, width = 108, height = 28 }: { person: PersonYear; max: number; width?: number; height?: number }) {
+function MonthBars({ person, max, width = 108, height = 28, selected = null }: { person: PersonYear; max: number; width?: number; height?: number; selected?: number | null }) {
   // celočíselné rozměry → všechny sloupečky stejně široké i při přiblížení
   const slot = Math.floor(width / 12)
   const barW = slot - 3
@@ -100,7 +100,8 @@ function MonthBars({ person, max, width = 108, height = 28 }: { person: PersonYe
         const x = i * slot + 1
         if (!m) return <rect key={i} x={x} y={height - 2} width={barW} height={2} fill={C_EMPTY} />
         const h = Math.max(2, Math.round((m.grossAmount / (max || 1)) * height))
-        const fill = i === person.latestIdx ? C_GOLD : m.planned ? C_PLANNED : C_NAVY
+        const hi = selected !== null ? i === selected - 1 : i === person.latestIdx
+        const fill = hi ? C_GOLD : m.planned ? C_PLANNED : C_NAVY
         return <rect key={i} x={x} y={height - h} width={barW} height={h} fill={fill} />
       })}
     </svg>
@@ -114,6 +115,8 @@ export function OdmenyTabs({ payslips }: OdmenyTabsProps) {
   )
   const [year, setYear] = useState<number | null>(years[0] ?? null)
   const [typeFilter, setTypeFilter] = useState<string>('ALL')
+  /** null = celý rok, 1–12 = vybraný měsíc */
+  const [month, setMonth] = useState<number | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
 
   const activeInMonth = useActiveInMonth()
@@ -127,11 +130,17 @@ export function OdmenyTabs({ payslips }: OdmenyTabsProps) {
   }, [payslips, year, activeInMonth])
 
   const typesPresent = TYPE_ORDER.filter(t => people.some(p => p.employmentType === t))
-  const visible = typeFilter === 'ALL' ? people : people.filter(p => p.employmentType === typeFilter)
+  const byType = typeFilter === 'ALL' ? people : people.filter(p => p.employmentType === typeFilter)
+  // vybraný měsíc: jen kdo v něm má výplatu / fakturu
+  const visible = month === null ? byType : byType.filter(p => p.months[month - 1])
+  const monthsWithData = Array.from({ length: 12 }, (_, i) => people.some(p => p.months[i]))
+  const cell = (p: PersonYear) => (month === null ? null : p.months[month - 1])
   // Společné měřítko sparklinů, aby šly lidi mezi sebou porovnat.
   const maxMonth = Math.max(1, ...visible.flatMap(p => p.months.map(m => m?.grossAmount ?? 0)))
-  const sumGross = visible.reduce((s, p) => s + p.totalGross, 0)
-  const sumNet = visible.reduce((s, p) => s + p.totalNet, 0)
+  const sumGross = visible.reduce((s, p) => s + (month === null ? p.totalGross : cell(p)?.grossAmount ?? 0), 0)
+  const sumNet = visible.reduce((s, p) => s + (month === null ? p.totalNet : cell(p)?.netAmount ?? 0), 0)
+  const plannedInMonth = month !== null && visible.some(p => cell(p)?.planned)
+  const periodLabel = month === null ? `za rok ${year}` : `za ${MONTH_NAMES[month - 1].toLowerCase()} ${year}`
   const anyPlanned = visible.some(p => p.plannedMonths > 0)
 
   const toggle = (id: string) => setExpanded(e => (e === id ? null : id))
@@ -146,7 +155,7 @@ export function OdmenyTabs({ payslips }: OdmenyTabsProps) {
           {years.map(y => (
             <button
               key={y}
-              onClick={() => { setYear(y); setExpanded(null) }}
+              onClick={() => { setYear(y); setMonth(null); setExpanded(null) }}
               className={`px-3 py-1.5 text-xs font-medium transition-colors ${
                 year === y ? 'bg-navy text-white' : 'text-slate-500 hover:text-navy'
               }`}
@@ -157,16 +166,32 @@ export function OdmenyTabs({ payslips }: OdmenyTabsProps) {
         </div>
       </div>
 
+      {/* výběr měsíce — celý rok nebo jeden měsíc */}
+      <div className="px-6 pt-4 flex flex-wrap gap-1" role="group" aria-label="Období">
+        <button type="button" onClick={() => { setMonth(null); setExpanded(null) }} aria-pressed={month === null}
+          className={`px-2.5 py-1 text-xs font-semibold border transition-colors ${month === null ? 'bg-navy text-white border-navy' : 'bg-white text-navy/60 border-[rgba(13,33,79,0.14)] hover:text-navy'}`}>Celý rok</button>
+        {MONTH_SHORT.map((m, i) => (
+          <button key={m} type="button" disabled={!monthsWithData[i]} onClick={() => { setMonth(i + 1); setExpanded(null) }} aria-pressed={month === i + 1}
+            className={`px-2.5 py-1 text-xs font-semibold border capitalize transition-colors disabled:opacity-30 disabled:cursor-default ${month === i + 1 ? 'bg-navy text-white border-navy' : 'bg-white text-navy/60 border-[rgba(13,33,79,0.14)] hover:text-navy'}`}>{m}</button>
+        ))}
+      </div>
+
       <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-wrap gap-6">
           <div>
-            <p className="kicker">Hrubé za rok {year}</p>
+            <p className="kicker">Hrubé {periodLabel}</p>
             <p className="font-headline text-xl text-navy" style={{ fontWeight: 600 }}>{formatCurrency(sumGross)}</p>
           </div>
           <div>
-            <p className="kicker">Čisté za rok {year}</p>
+            <p className="kicker">Čisté {periodLabel}</p>
             <p className="font-headline text-xl text-navy" style={{ fontWeight: 600 }}>{formatCurrency(sumNet)}</p>
           </div>
+          {month !== null && (
+            <div>
+              <p className="kicker">Lidí v měsíci</p>
+              <p className="font-headline text-xl text-navy" style={{ fontWeight: 600 }}>{visible.length}{plannedInMonth && <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-[0.06em] bg-gold text-navy px-1.5 py-0.5">plán</span>}</p>
+            </div>
+          )}
         </div>
         {typesPresent.length > 1 && (
           <div className="flex flex-wrap gap-1" role="group" aria-label="Filtr podle typu smlouvy">
@@ -197,15 +222,15 @@ export function OdmenyTabs({ payslips }: OdmenyTabsProps) {
               <th className="text-left px-6 py-3 text-xs font-medium text-white/70 uppercase tracking-wider">Člověk</th>
               <th className="text-left px-4 py-3 text-xs font-medium text-white/70 uppercase tracking-wider">Typ</th>
               <th className="text-left px-4 py-3 text-xs font-medium text-white/70 uppercase tracking-wider">Led – Pro</th>
-              <th className="text-right px-4 py-3 text-xs font-medium text-white/70 uppercase tracking-wider">Hrubá / rok</th>
-              <th className="text-right px-4 py-3 text-xs font-medium text-white/70 uppercase tracking-wider">Čistá / rok</th>
-              <th className="text-right px-4 py-3 text-xs font-medium text-white/70 uppercase tracking-wider">Průměr / měs.</th>
+              <th className="text-right px-4 py-3 text-xs font-medium text-white/70 uppercase tracking-wider whitespace-nowrap">{month === null ? 'Hrubá / rok' : `Hrubá · ${MONTH_SHORT[month - 1]}`}</th>
+              <th className="text-right px-4 py-3 text-xs font-medium text-white/70 uppercase tracking-wider whitespace-nowrap">{month === null ? 'Čistá / rok' : `Čistá · ${MONTH_SHORT[month - 1]}`}</th>
+              <th className="text-right px-4 py-3 text-xs font-medium text-white/70 uppercase tracking-wider whitespace-nowrap">{month === null ? 'Průměr / měs.' : 'Stav'}</th>
               <th className="w-10 px-2 py-3"><span className="sr-only">Rozbalit</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {visible.length === 0 && (
-              <tr><td colSpan={7} className="px-6 py-10 text-center text-slate-400">Pro rok {year} nejsou žádné výplaty.</td></tr>
+              <tr><td colSpan={7} className="px-6 py-10 text-center text-slate-400">{month === null ? `Pro rok ${year} nejsou žádné výplaty.` : `Za ${MONTH_NAMES[month - 1].toLowerCase()} ${year} nejsou žádné výplaty.`}</td></tr>
             )}
             {visible.map(p => {
               const open = expanded === p.personId
@@ -233,13 +258,17 @@ export function OdmenyTabs({ payslips }: OdmenyTabsProps) {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <MonthBars person={p} max={maxMonth} />
+                      <MonthBars person={p} max={maxMonth} selected={month} />
                     </td>
-                    <td className="px-4 py-3 text-right text-slate-600 whitespace-nowrap">{formatCurrency(p.totalGross, p.currency)}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-navy whitespace-nowrap">{formatCurrency(p.totalNet, p.currency)}</td>
+                    <td className="px-4 py-3 text-right text-slate-600 whitespace-nowrap">{formatCurrency(month === null ? p.totalGross : cell(p)?.grossAmount ?? 0, p.currency)}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-navy whitespace-nowrap">{formatCurrency(month === null ? p.totalNet : cell(p)?.netAmount ?? 0, p.currency)}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <span className="block text-navy">{formatCurrency(p.avgNet, p.currency)}</span>
-                      <span className="block text-xs text-slate-400">hrubá {formatCurrency(p.avgGross, p.currency)}</span>
+                      {month === null ? (<>
+                        <span className="block text-navy">{formatCurrency(p.avgNet, p.currency)}</span>
+                        <span className="block text-xs text-slate-400">hrubá {formatCurrency(p.avgGross, p.currency)}</span>
+                      </>) : cell(p)?.planned
+                        ? <span className="text-[10px] font-bold uppercase tracking-[0.06em] bg-gold text-navy px-1.5 py-0.5">plán</span>
+                        : <span className="text-xs text-navy/55">✓ vyplaceno</span>}
                     </td>
                     <td className="px-2 py-3 text-slate-400">
                       <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180 text-navy' : ''}`} />
@@ -256,7 +285,7 @@ export function OdmenyTabs({ payslips }: OdmenyTabsProps) {
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-px bg-[rgba(13,33,79,0.10)] border border-[rgba(13,33,79,0.10)]">
                           {p.months.map((m, i) => {
-                            const isLatest = i === p.latestIdx
+                            const isLatest = month !== null ? i === month - 1 : i === p.latestIdx
                             return (
                               <div key={i} className={`bg-white px-3 py-2.5 ${isLatest ? 'border-t-4 border-gold' : 'border-t-4 border-transparent'}`}>
                                 <div className="flex items-center justify-between gap-2">
@@ -288,7 +317,7 @@ export function OdmenyTabs({ payslips }: OdmenyTabsProps) {
       <div className="px-6 py-3 border-t border-slate-100 flex flex-wrap items-center gap-4 text-xs text-slate-500">
         <span className="flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5" style={{ background: C_NAVY }} />vyplaceno</span>
         {anyPlanned && <span className="flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5" style={{ background: C_PLANNED }} />plán</span>}
-        <span className="flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5" style={{ background: C_GOLD }} />poslední měsíc</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5" style={{ background: C_GOLD }} />{month === null ? 'poslední měsíc' : 'vybraný měsíc'}</span>
         <span className="text-slate-400">Sloupce mají společné měřítko ({formatCurrency(maxMonth)} = plná výška). Kliknutím na řádek zobrazíte měsíční rozpis.</span>
       </div>
     </div>
