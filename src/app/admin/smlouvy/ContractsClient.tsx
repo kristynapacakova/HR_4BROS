@@ -10,6 +10,8 @@ import { useContractTemplates } from '@/lib/contract-template-client'
 import { placeholderLabel } from '@/lib/contract-doc'
 import { ContractDocPreview } from '@/components/ContractDocPreview'
 import { TemplateEditor } from './TemplateEditor'
+import { useAssets, assetsOf } from '@/lib/asset-client'
+import { escapeHtml } from '@/lib/letterhead'
 import { useFlowContracts, addFlowContract, editFlowContract, removeFlowContract, isLocked, sendToManagement, signAsManagement, signAsEmployee, type FlowContract } from '@/lib/contract-flow-client'
 import { CONTRACT_DOC_TYPES } from '@/lib/contract-file-client'
 import { loadDesign } from './ContractDesignerClient'
@@ -153,13 +155,19 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
   const [createEmployee, setCreateEmployee] = useState('') // id uživatele
   const [createDocType, setCreateDocType] = useState('HPP')
   const createPerson = DEMO_TEAM.find(m => m.id === createEmployee)
+  // předávací protokol: řádky tabulky z Majetku vybraného uživatele
+  const allAssets = useAssets()
+  const assetRowsHtml = createPerson ? assetsOf(allAssets, createPerson.id).map(a =>
+    `<tr><td>${escapeHtml(a.name)}</td><td>${escapeHtml([a.brand, a.model].filter(Boolean).join(' '))}</td><td>${escapeHtml(a.serialNumber ?? '—')}</td><td>${escapeHtml(a.condition === 'NOVY' ? 'nový' : a.condition === 'DOBRY' ? 'dobrý' : a.condition.toLowerCase())}</td></tr>`).join('') : ''
+  const withAuto = (v: Record<string, string>) => (createTemplate?.placeholders.includes('MAJETEK_HTML') ? { ...v, MAJETEK_HTML: assetRowsHtml || '<tr><td colspan="4">[Uživatel nemá přidělený žádný majetek]</td></tr>' } : v)
   const [createNotes, setCreateNotes] = useState('')
 
   const draftModel = useMemo(() => createTemplate ? contractDocModel({
     id: 'draft', templateId: createTemplate.id, templateName: createTemplate.name, employeeId: 'new', employeeName: createPerson?.name ?? '',
     status: 'DRAFT', createdAt: new Date(), sentToManagementAt: null, managementSignedAt: null, managementSignedBy: null,
-    sentToEmployeeAt: null, employeeSignedAt: null, values: { ...createValues, JMENO: createValues.JMENO || createPerson?.name || '' }, notes: null,
-  }, createTemplate) : null, [createTemplate, createPerson, createValues])
+    sentToEmployeeAt: null, employeeSignedAt: null, values: withAuto({ ...createValues, JMENO: createValues.JMENO || createPerson?.name || '' }), notes: null,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, createTemplate) : null, [createTemplate, createPerson, createValues, assetRowsHtml])
 
   const filtered = filter === 'ALL' ? contracts : contracts.filter(c => c.status === filter)
 
@@ -173,7 +181,7 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
 
   function openCreate(tpl?: ContractTemplate) {
     setCreateTemplate(tpl ?? null)
-    setCreateDocType(DOC_TYPE_BY_TEMPLATE[tpl?.type ?? ''] ?? 'Jiné')
+    setCreateDocType(tpl?.docType ?? DOC_TYPE_BY_TEMPLATE[tpl?.type ?? ''] ?? 'Jiné')
     setCreateValues({})
     setCreateEmployee('')
     setCreateNotes('')
@@ -208,7 +216,7 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
     if (editingId) {
       editFlowContract(editingId, {
         employeeId: createPerson.id, employeeName: createPerson.name, personId: createPerson.id, docType: createDocType,
-        values: { ...createValues, JMENO: createValues.JMENO || createPerson.name }, notes: createNotes || null,
+        values: withAuto({ ...createValues, JMENO: createValues.JMENO || createPerson.name }), notes: createNotes || null,
       })
       setEditingId(null)
       setCreateStep(null)
@@ -230,7 +238,7 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
       managementSignedBy: null,
       sentToEmployeeAt: null,
       employeeSignedAt: null,
-      values: { ...createValues, JMENO: createValues.JMENO || createPerson.name },
+      values: withAuto({ ...createValues, JMENO: createValues.JMENO || createPerson.name }),
       notes: createNotes || null,
       // zmrazit znění šablony a údaje firmy
       snapshot: { ...createTemplate, createdAt: undefined } as unknown as FlowContract['snapshot'],
@@ -448,7 +456,7 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
             {templates.map(tpl => (
               <button
                 key={tpl.id}
-                onClick={() => { setCreateTemplate(tpl); setCreateDocType(DOC_TYPE_BY_TEMPLATE[tpl.type] ?? 'Jiné'); setCreateValues({}); setCreateStep('fill-form') }}
+                onClick={() => { setCreateTemplate(tpl); setCreateDocType(tpl.docType ?? DOC_TYPE_BY_TEMPLATE[tpl.type] ?? 'Jiné'); setCreateValues({}); setCreateStep('fill-form') }}
                 className="bg-white border border-[rgba(13,33,79,0.14)] p-5 flex flex-col gap-3 text-left hover:border-violet/40 hover:shadow-md transition-all group"
               >
                 <div className="flex items-start justify-between gap-2">
@@ -506,7 +514,7 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
             {/* Placeholders */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
               {/* zaměstnavatele doplní šablona sama, jméno se bere z výběru zaměstnance */}
-              {createTemplate.placeholders.filter(k => k !== 'ZAMESTNAVATEL' && k !== 'JMENO').map(key => (
+              {createTemplate.placeholders.filter(k => k !== 'ZAMESTNAVATEL' && k !== 'JMENO' && !k.endsWith('_HTML')).map(key => (
                 <div key={key}>
                   <label className="block text-xs font-medium text-slate-500 mb-1">
                     {PLACEHOLDER_LABELS[key] ?? placeholderLabel(key, createTemplate.labels)}

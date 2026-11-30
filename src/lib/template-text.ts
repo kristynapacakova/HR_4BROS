@@ -10,6 +10,8 @@
  *   **tučně**                        → tučné písmo
  *   [Jméno a příjmení]               → pole k doplnění (při vytváření smlouvy se vyplní, jinak žlutě)
  *   {{MZDA}}                         → pole k doplnění se systémovým klíčem
+ *   | Sloupec | Sloupec |            → tabulka (první řádek = záhlaví), řádky pod sebou
+ *   ## Příloha č. 1 – Název          → příloha (velký nadpis, bez čísla článku)
  *
  * Uloženo jako HTML: <h2>název</h2><h3>článek</h3><p class="pt|p|li">…</p>.
  */
@@ -42,10 +44,24 @@ export function templateTextToHtml(text: string): ParsedTemplate {
 
   const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim())
   let title = ''
-  type Item = { kind: 'pt' | 'p' | 'li' | 'auto'; html: string }
+  type Item = { kind: 'pt' | 'p' | 'li' | 'auto' | 'table'; html: string }
+  const cells = (l: string) => l.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim())
+  let tableRows: string[][] = []
+  const flushTable = () => {
+    if (!tableRows.length || !cur) { tableRows = []; return }
+    const [head, ...rest] = tableRows
+    cur.items.push({ kind: 'table', html: `<table class="t"><thead><tr>${head.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rest.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` })
+    tableRows = []
+  }
   const arts: { title: string; items: Item[] }[] = []
   let cur: { title: string; items: Item[] } | null = null
   for (const l of lines) {
+    if (l.startsWith('|')) {
+      if (/^\|[\s:|-]+\|?$/.test(l)) continue // oddělovač | --- |
+      if (!cur) { cur = { title: 'Úvodní ustanovení', items: [] }; arts.push(cur) }
+      tableRows.push(cells(l)); continue
+    }
+    flushTable()
     if (!l || /^_{4,}/.test(l)) continue
     let m: RegExpMatchArray | null
     if ((m = l.match(/^#\s+(.+)/)) && !l.startsWith('##')) { title = m[1].replace(/\*\*/g, ''); continue }
@@ -55,12 +71,14 @@ export function templateTextToHtml(text: string): ParsedTemplate {
     if ((m = l.match(/^[-•■*]\s+(.+)/))) { cur.items.push({ kind: 'li', html: inline(m[1]) }); continue }
     cur.items.push({ kind: 'auto', html: inline(l) })
   }
+  flushTable()
   const body = [
     title ? `<h2>${escHtml(title)}</h2>` : '',
     ...arts.map(a => {
       const numbered = a.items.some(i => i.kind === 'pt')
       return `<h3>${inline(a.title)}</h3>\n` + a.items.map(i => {
-        const kind = i.kind === 'auto' ? (numbered ? 'p' : 'pt') : i.kind
+        if (i.kind === 'table') return i.html
+        const kind = i.kind === 'auto' ? (numbered || /^příloha/i.test(a.title) ? 'p' : 'pt') : i.kind
         return `<p class="${kind}">${i.html}</p>`
       }).join('\n')
     }),
@@ -78,16 +96,25 @@ export function templateHtmlToText(html: string, labels: Record<string, string> 
     .replace(/\{\{(\w+)\}\}/g, (m, k) => (labels[k] ? `[${labels[k]}]` : m))
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .trim()
-  const re = /<(h2|h3|p)([^>]*)>([\s\S]*?)<\/\1>/gi
+  const re = /<(h2|h3|p|table)([^>]*)>([\s\S]*?)<\/\1>/gi
   let m: RegExpExecArray | null
   let n = 0, k = 0
   let numberedArt = false
   while ((m = re.exec(html))) {
     const [, tag, attrs, inner] = m
+    if (tag === 'table') {
+      const rows = inner.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) ?? []
+      rows.forEach((r, i) => {
+        const cs = (r.match(/<t[hd][^>]*>[\s\S]*?<\/t[hd]>/gi) ?? []).map(c => strip(c))
+        out.push(`| ${cs.join(' | ')} |`)
+        if (i === 0) out.push(`| ${cs.map(() => '---').join(' | ')} |`)
+      })
+      continue
+    }
     const t = strip(inner)
     if (!t) continue
     if (tag === 'h2') { out.push(`# ${t}`, ''); continue }
-    if (tag === 'h3') { n++; k = 0; numberedArt = false; out.push('', `## ${t}`); continue }
+    if (tag === 'h3') { if (!/^příloha/i.test(t)) n++; k = 0; numberedArt = false; out.push('', `## ${t}`); continue }
     const cls = attrs.match(/class="(\w+)"/)?.[1]
     if (cls === 'li') out.push(`- ${t}`)
     else if (cls === 'p') out.push(t)
@@ -182,8 +209,9 @@ export async function docxToTemplateText(file: File): Promise<string> {
         const cells = Array.from(tr.getElementsByTagNameNS(W, 'tc')).map(tc => Array.from(tc.getElementsByTagNameNS(W, 'p')).map(p => readP(p).text.replace(/\*\*/g, '')).join(' ').trim())
         if (cells.length === 2 && /:$/.test(cells[0])) continue
         if (cells.some(c => /_{4,}/.test(c) || /^V\s.+\sdne\s/.test(c))) continue
-        const line = cells.filter(Boolean).join(' – ')
-        if (line) items.push({ text: line, allBold: false, heading: false, numPr: false, ilvl: 0 })
+        if (cells.every(c => !c)) continue
+        // tabulka 1:1 — řádek jako | a | b |
+        items.push({ text: `| ${cells.join(' | ')} |`, allBold: false, heading: false, numPr: false, ilvl: 0 })
       }
     }
   }
@@ -204,6 +232,8 @@ export async function docxToTemplateText(file: File): Promise<string> {
     // název = první odstavec dokumentu (titulní strana), pokud není velkými písmeny ani číslovaný
     if (!haveTitle && !inBody && !caps && plain.length < 120 && !/^\d/.test(plain)) { out.push(`# ${plain}`, ''); haveTitle = true; continue }
     if (caps && !/^(článek|čl\.)/i.test(plain)) continue // úvodní / uvozující / závěrečná věta
+    if (plain.startsWith('|')) { if (inBody) out.push(plain); continue }
+    if (/^příloha\s+č/i.test(plain)) { out.push('', `## ${plain}`); inBody = true; continue }
     if (/^\d+\.\d+\.?\s/.test(plain)) { out.push(text.replace(/^\*\*(\d+\.\d+\.?)\*\*/, '$1')); inBody = true; continue }
     if (/^(článek|čl\.)\s*[\dIVX]+/i.test(plain) || (/^\d+\.\s+\S/.test(plain) && short)) {
       out.push('', `## ${plain.replace(/^(článek|čl\.)\s*[\dIVX]+\.?\s*[-–:]?\s*/i, '').replace(/^\d+\.\s+/, '')}`); inBody = true; continue

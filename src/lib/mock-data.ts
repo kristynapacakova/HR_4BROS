@@ -714,6 +714,8 @@ export interface ContractTemplate {
   labels?: Record<string, string>
   /** vlastní šablona nahraná HR (uložená mimo kód) */
   custom?: boolean
+  /** druh dokumentu (sloupec v Přehledu smluv), když neodpovídá typu — např. Předávací protokol */
+  docType?: string
   createdAt: Date
 }
 
@@ -818,6 +820,27 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
 <p>V {{MISTO_PODPISU}} dne {{DATUM_PODPISU}}</p>`,
     placeholders: ["ZAMESTNAVATEL", "CISLO_DODATKU", "JMENO", "DATUM_PUVODNI_SMLOUVY", "POPIS_ZMENY", "DATUM_UCINNOSTI", "NOVA_MZDA", "MISTO_PODPISU", "DATUM_PODPISU"],
     createdAt: new Date("2024-01-01"),
+  },
+  {
+    id: "tpl-4",
+    name: "Předávací protokol",
+    type: "OBECNA",
+    docType: "Předávací protokol",
+    description: "Předání firemního majetku. Seznam se vyplní sám z Admin panel → Majetek podle vybraného uživatele.",
+    body: `<h2>PŘEDÁVACÍ PROTOKOL</h2>
+
+<h3>Předmět předání</h3>
+<p class="pt">Zaměstnavatel předává uživateli k užívání níže uvedený majetek. Uživatel převzetí potvrzuje svým podpisem.</p>
+<table class="t"><thead><tr><th>Předmět</th><th>Výrobce / model</th><th>Sériové číslo</th><th>Stav</th></tr></thead><tbody>{{MAJETEK_HTML}}</tbody></table>
+
+<h3>Podmínky užívání</h3>
+<p class="pt">Uživatel bude majetek užívat s péčí řádného hospodáře a výhradně k plnění pracovních úkolů, pokud se strany nedohodnou jinak.</p>
+<p class="pt">Ztrátu, odcizení nebo poškození majetku uživatel bez zbytečného odkladu oznámí zaměstnavateli.</p>
+<p class="pt">Při skončení spolupráce uživatel majetek vrátí nejpozději v poslední den spolupráce.</p>
+
+<p>V {{MISTO_PODPISU}} dne {{DATUM_PODPISU}}</p>`,
+    placeholders: ["MAJETEK_HTML", "MISTO_PODPISU", "DATUM_PODPISU"],
+    createdAt: new Date("2026-11-30"),
   },
 ]
 

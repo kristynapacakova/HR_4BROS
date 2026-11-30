@@ -34,11 +34,13 @@ export interface DocParty {
   alias: string // „Zaměstnavatel“
 }
 export interface DocArticleItem {
-  kind: 'pt' | 'p' | 'li' // pt = číslovaný bod 1.1, p = odstavec bez čísla, li = odrážka ■
+  kind: 'pt' | 'p' | 'li' | 'table' // pt = číslovaný bod 1.1, p = odstavec bez čísla, li = odrážka ■, table = tabulka
   html: string
 }
 export interface DocArticle {
   title: string
+  /** příloha — velký nadpis, bez čísla článku */
+  annex?: boolean
   items: DocArticleItem[]
 }
 export interface DocSignature {
@@ -83,7 +85,8 @@ const LABELS: Record<string, string> = {
 }
 /** {{KLIC}} → hodnota, prázdné → [popisek k doplnění] (žlutě). */
 export function fillValues(body: string, values: Record<string, string>, labels: Record<string, string> = {}): string {
-  return body.replace(/\{\{(\w+)\}\}/g, (_, k) => (values[k]?.trim() ? esc(values[k]) : `[${labels[k] ?? LABELS[k] ?? k.toLowerCase().replace(/^f_/, '').replace(/_/g, ' ')}]`))
+  // klíče končící _HTML vkládá aplikace sama (např. řádky tabulky majetku) — neescapují se
+  return body.replace(/\{\{(\w+)\}\}/g, (_, k) => (values[k]?.trim() ? (k.endsWith('_HTML') ? values[k] : esc(values[k])) : `[${labels[k] ?? LABELS[k] ?? k.toLowerCase().replace(/^f_/, '').replace(/_/g, ' ')}]`))
 }
 export function placeholderLabel(k: string, labels: Record<string, string> = {}): string {
   const l = labels[k] ?? LABELS[k] ?? k.toLowerCase().replace(/^f_/, '').replace(/_/g, ' ')
@@ -102,12 +105,13 @@ export function articlesFromTemplate(filledHtml: string): { heading: string; art
     const [titleRaw, rest = ''] = part.split(/<\/h3>/i)
     const title = titleRaw.replace(/<[^>]+>/g, '').trim()
     if (/smluvní strany/i.test(title)) continue
-    const items = (rest.match(/<p[^>]*>[\s\S]*?<\/p>/gi) ?? []).map(m => {
+    const items = (rest.match(/<p[^>]*>[\s\S]*?<\/p>|<table[^>]*>[\s\S]*?<\/table>/gi) ?? []).map(m => {
+      if (/^<table/i.test(m)) return { kind: 'table' as const, html: m }
       const cls = m.match(/^<p[^>]*class="(\w+)"/i)?.[1]
       const kind: DocArticleItem['kind'] = cls === 'li' ? 'li' : cls === 'p' ? 'p' : 'pt'
       return { kind, html: m.replace(/^<p[^>]*>|<\/p>$/gi, '').trim() }
     }).filter(it => it.html && !/^V\s.*\sdne\s/.test(it.html.replace(/<[^>]+>/g, '')))
-    if (items.length) articles.push({ title, items })
+    if (items.length) articles.push({ title, items, annex: /^příloha/i.test(title) })
   }
   return { heading, articles }
 }
@@ -194,7 +198,9 @@ export function buildContractDocHtml(m: ContractDocModel, opts: { print?: boolea
   const party = (p: DocParty) => `
     <table class="party">${p.rows.map(([l, v]) => `<tr><td>${esc(l)}</td><td>${rich(v)}</td></tr>`).join('')}</table>
     <p class="alias">(dále jen „${esc(p.alias)}“)</p>`
-  const articles = m.articles.map((a, i) => {
+  let artNo = 0
+  const articles = m.articles.map(a => {
+    const i = a.annex ? -1 : artNo++
     let n = 0
     let html = ''
     let list: string[] = []
@@ -202,11 +208,17 @@ export function buildContractDocHtml(m: ContractDocModel, opts: { print?: boolea
     for (const it of a.items) {
       if (it.kind === 'li') { list.push(it.html); continue }
       flush()
+      if (it.kind === 'table') { html += rich(it.html.replace(/<table[^>]*>/i, '<table class="t">')); continue }
       html += it.kind === 'p'
         ? `<p class="p">${rich(it.html)}</p>`
         : `<div class="pt"><span class="n">${i + 1}.${++n}</span><span class="t">${rich(it.html)}</span></div>`
     }
     flush()
+    if (a.annex) return `
+    <section class="annex">
+      <h2 class="hd">${rich(a.title)}</h2>
+      ${html}
+    </section>`
     return `
     <section class="art">
       <h2 class="hd"><span class="n">${i + 1}.</span><span>${rich(a.title)}</span></h2>

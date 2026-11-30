@@ -1,4 +1,4 @@
-import type { Contract, ContractTemplate } from './mock-data'
+import { DEMO_TEAM, type Contract, type ContractTemplate } from './mock-data'
 import { loadDesign } from '@/app/admin/smlouvy/ContractDesignerClient'
 import {
   articlesFromTemplate, fillValues, openContractDocPrint, DOC_COMPANY_DEFAULT,
@@ -19,7 +19,9 @@ export function contractDocModel(contract: Contract, template: ContractTemplate 
   const filled = fillValues(template?.body ?? '', v, template?.labels)
   const { heading, articles } = articlesFromTemplate(filled)
   const isAddendum = template?.type === 'OBECNA'
-  const isIco = template?.type === 'ICO'
+  // strany podle uživatele (IČO = Objednatel / Poskytovatel), jinak podle typu šablony
+  const person = DEMO_TEAM.find(m => m.id === contract.employeeId || m.name === contract.employeeName)
+  const isIco = person ? person.employmentType === 'ICO' : template?.type === 'ICO'
   const docName = sentence(heading.replace(/<[^>]+>/g, '')) || contract.templateName
   const mgmt = fmt(contract.managementSignedAt)
   const emp = fmt(contract.employeeSignedAt)
