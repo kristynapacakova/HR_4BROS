@@ -33,16 +33,31 @@ function write(map: Record<string, UserStatus>) {
 }
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 
-/** Výchozí stav = aktivní od data nástupu. */
+/** Je člověk k danému dni aktivní? Aktivní je i v poslední den spolupráce, od dalšího dne už ne. */
+export function activeOn(st: UserStatus, day = iso(new Date())): boolean {
+  const last = st.periods[st.periods.length - 1]
+  if (!last) return st.active
+  if (last.start > day) return false // návrat naplánovaný do budoucna
+  return !last.end || last.end >= day
+}
+
+/** Výchozí stav = aktivní od data nástupu. `active` se vždy dopočítá z dat (deaktivace k datu se projeví sama). */
 export function statusOf(map: Record<string, UserStatus>, id: string, startDate: Date): UserStatus {
-  return map[id] ?? { active: true, periods: [{ start: iso(startDate), end: null }] }
+  const st = map[id] ?? { active: true, periods: [{ start: iso(startDate), end: null }] }
+  return { ...st, active: activeOn(st) }
+}
+
+/** Naplánovaný konec (poslední den) — jen pokud je v budoucnu. */
+export function scheduledEnd(st: UserStatus, day = iso(new Date())): string | null {
+  const last = st.periods[st.periods.length - 1]
+  return last?.end && last.end >= day ? last.end : null
 }
 
 export function deactivateUser(id: string, startDate: Date, end: string, endReason: string) {
   const map = loadUserStatuses()
   const st = statusOf(map, id, startDate)
   const periods = st.periods.map((p, i) => (i === st.periods.length - 1 && !p.end ? { ...p, end, endReason } : p))
-  write({ ...map, [id]: { active: false, periods } })
+  write({ ...map, [id]: { active: end >= iso(new Date()), periods } })
 }
 
 export function reactivateUser(id: string, startDate: Date, start: string) {
@@ -66,8 +81,27 @@ export function useUserStatuses() {
   return map
 }
 
-/** Funkce, která řekne, jestli je uživatel aktivní — pro filtrování seznamů lidí. */
+/** Funkce, která řekne, jestli je uživatel dnes aktivní — pro filtrování seznamů lidí (všude stejné pravidlo). */
 export function useIsActive() {
   const map = useUserStatuses()
-  return (id: string) => map[id]?.active !== false
+  return (id: string) => (map[id] ? activeOn(map[id]) : true)
+}
+/** Zrušit naplánovanou deaktivaci (ještě neskončil). */
+export function cancelDeactivation(id: string, startDate: Date) {
+  const map = loadUserStatuses()
+  const st = statusOf(map, id, startDate)
+  const periods = st.periods.map((p, i) => (i === st.periods.length - 1 ? { start: p.start, end: null } : p))
+  write({ ...map, [id]: { active: true, periods } })
+}
+
+/** Byl člověk aktivní aspoň jeden den v daném měsíci? (odměny, faktury a pásky za poslední měsíc ještě patří) */
+export function activeInMonth(st: UserStatus | undefined, year: number, month: number): boolean {
+  if (!st) return true
+  const from = `${year}-${String(month).padStart(2, '0')}-01`
+  const to = `${year}-${String(month).padStart(2, '0')}-31`
+  return st.periods.some(p => p.start <= to && (!p.end || p.end >= from))
+}
+export function useActiveInMonth() {
+  const map = useUserStatuses()
+  return (id: string, year: number, month: number) => activeInMonth(map[id], year, month)
 }

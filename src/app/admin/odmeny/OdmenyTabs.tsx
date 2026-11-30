@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { useActiveInMonth } from '@/lib/user-status-client'
 
 export interface PayslipRow {
   id: string
@@ -115,12 +116,15 @@ export function OdmenyTabs({ payslips }: OdmenyTabsProps) {
   const [typeFilter, setTypeFilter] = useState<string>('ALL')
   const [expanded, setExpanded] = useState<string | null>(null)
 
+  const activeInMonth = useActiveInMonth()
   const people = useMemo(() => {
-    const list = buildPeople(payslips.filter(p => p.year === year))
+    // měsíce po deaktivaci se nepočítají (deaktivace k datu v Admin → Uživatelé)
+    const list = buildPeople(payslips.filter(p => p.year === year && activeInMonth(p.personId, p.year, p.month)))
     return list.sort((a, b) =>
       (TYPE_ORDER.indexOf(a.employmentType) - TYPE_ORDER.indexOf(b.employmentType)) ||
       a.name.localeCompare(b.name, 'cs'))
-  }, [payslips, year])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payslips, year, activeInMonth])
 
   const typesPresent = TYPE_ORDER.filter(t => people.some(p => p.employmentType === t))
   const visible = typeFilter === 'ALL' ? people : people.filter(p => p.employmentType === typeFilter)

@@ -23,6 +23,9 @@ export interface StoredContract {
   signedAt: string | null
   notes: string
   uploadedAt: string
+  /** archivováno (nezapočítává se do stavu, skryté v přehledu; jde dohledat) */
+  archivedAt?: string | null
+  archivedBy?: string | null
   fileName: string
   fileType: string
   size: number
@@ -70,6 +73,11 @@ export async function addStoredContract(input: Omit<StoredContract, 'id' | 'uplo
 
 export function updateStoredContract(id: string, patch: Partial<StoredContract>) {
   write(loadStoredContracts().map(c => (c.id === id ? { ...c, ...patch } : c)))
+}
+
+/** Archivovat / vrátit z archivu (jen HR). */
+export function archiveStoredContract(id: string, archived: boolean, by = 'HR') {
+  write(loadStoredContracts().map(c => (c.id === id ? { ...c, archivedAt: archived ? new Date().toISOString() : null, archivedBy: archived ? by : null } : c)))
 }
 
 export function removeStoredContract(id: string) {

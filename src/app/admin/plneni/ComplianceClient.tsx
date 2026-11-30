@@ -6,6 +6,7 @@ import { DEMO_TEAM } from '@/lib/mock-data'
 import { Avatar, personView, plural, useProfiles } from '@/app/team/teamPeople'
 import type { BozpState, ContractState, Issue } from '@/lib/hr/model'
 import { useIsActive } from '@/lib/user-status-client'
+import { useDocuments } from '@/lib/hr/documents-client'
 
 export interface ComplianceRow {
   id: string
@@ -26,16 +27,15 @@ function Chip({ tone, children, title }: { tone: 'ok' | 'soon' | 'bad' | 'muted'
   return <span title={title} className={`inline-block text-[11px] font-bold uppercase tracking-[0.04em] px-2 py-1 whitespace-nowrap ${cls}`}>{children}</span>
 }
 
-function ContractCell({ c }: { c: ComplianceRow['contract'] }) {
-  switch (c.state) {
-    case 'TO_SIGN_PERSON': return <Chip tone="bad">Čeká na jeho podpis</Chip>
-    case 'TO_SIGN_COMPANY': return <Chip tone="bad">Čeká na podpis vedení</Chip>
-    case 'DRAFT': return <Chip tone="muted">Rozpracovaná</Chip>
-    case 'NONE': return <Chip tone="bad">Bez smlouvy</Chip>
-    case 'ENDED': return <Chip tone="bad">Skončila {fmt(c.endsAt)}</Chip>
-    case 'ENDING': return <Chip tone="soon" title={`Končí ${fmt(c.endsAt)}`}>Končí za {days(c.daysLeft!)}</Chip>
-    default: return c.endsAt ? <span className="text-[12px] text-navy/60">✓ do {fmt(c.endsAt)}</span> : <span className="text-[12px] text-navy/60">✓ na dobu neurčitou</span>
-  }
+
+/** Smlouvy a povinné dokumenty (stejné jako Přehled smluv) + konec smlouvy na dobu určitou */
+function DocsCell({ doc, c }: { doc: { state: string; missing: string[]; waiting: number } | null; c: ComplianceRow['contract'] }) {
+  const end = c.state === 'ENDED' ? <Chip tone="bad">Skončila {fmt(c.endsAt)}</Chip>
+    : c.state === 'ENDING' ? <Chip tone="soon" title={`Končí ${fmt(c.endsAt)}`}>Končí za {days(c.daysLeft!)}</Chip> : null
+  if (doc?.state === 'missing') return <span className="flex flex-wrap gap-1"><Chip tone="bad" title={`Chybí: ${doc.missing.join(', ')}`}>Chybí: {doc.missing.length > 2 ? `${doc.missing.length} dokumenty` : doc.missing.join(', ')}</Chip>{end}</span>
+  if (doc?.state === 'waiting') return <span className="flex flex-wrap gap-1"><Chip tone="soon">Čeká na podpis ({doc.waiting})</Chip>{end}</span>
+  if (end) return end
+  return c.endsAt ? <span className="text-[12px] text-navy/60">✓ do {fmt(c.endsAt)}</span> : <span className="text-[12px] text-navy/60">✓ v pořádku</span>
 }
 
 function BozpCell({ b }: { b: ComplianceRow['bozp'] }) {
@@ -56,12 +56,17 @@ export function ComplianceClient({ rows: allRows }: { rows: ComplianceRow[] }) {
   const [filter, setFilter] = useState<Filter>('issues')
   const person = (id: string) => { const m = DEMO_TEAM.find(x => x.id === id)!; return personView(m, profiles[m.id]) }
 
+  // smlouvy a dokumenty podle stejných pravidel jako Přehled smluv (src/lib/hr/documents.ts) + konec smlouvy
+  const { stateOf: docStateOf } = useDocuments()
+  const docOf = (id: string) => { const m = DEMO_TEAM.find(x => x.id === id); return m ? docStateOf(m) : null }
+  const contractProblem = (r: ComplianceRow) => (docOf(r.id)?.state ?? 'ok') !== 'ok' || r.contract.state === 'ENDED' || r.contract.state === 'ENDING'
+  const issueCount = (r: ComplianceRow) => r.issues.filter(i => !i.kind.startsWith('CONTRACT')).length + (contractProblem(r) ? 1 : 0)
   const is = {
-    contracts: (r: ComplianceRow) => r.issues.some(i => i.kind.startsWith('CONTRACT')),
+    contracts: contractProblem,
     directives: (r: ComplianceRow) => r.directives.missing.length > 0,
     bozp: (r: ComplianceRow) => r.bozp.required && r.bozp.state !== 'OK',
   }
-  const anyIssue = (r: ComplianceRow) => r.issues.length > 0
+  const anyIssue = (r: ComplianceRow) => issueCount(r) > 0
 
   const counts = useMemo(() => ({
     contracts: rows.filter(is.contracts).length,
@@ -73,10 +78,10 @@ export function ComplianceClient({ rows: allRows }: { rows: ComplianceRow[] }) {
 
   const visible = rows.filter(r =>
     filter === 'all' ? true : filter === 'issues' ? anyIssue(r) : is[filter](r),
-  ).sort((a, b) => b.issues.length - a.issues.length)
+  ).sort((a, b) => issueCount(b) - issueCount(a))
 
   const tiles: { k: Filter; label: string; n: number; hint: string }[] = [
-    { k: 'contracts', label: 'Smlouvy', n: counts.contracts, hint: 'k podpisu nebo končí' },
+    { k: 'contracts', label: 'Smlouvy', n: counts.contracts, hint: 'chybí, k podpisu nebo končí' },
     { k: 'directives', label: 'Směrnice', n: counts.directives, hint: 'někdo nepotvrdil' },
     { k: 'bozp', label: 'BOZP', n: counts.bozp, hint: 'chybí, propadlé, brzy' },
   ]
@@ -126,7 +131,7 @@ export function ComplianceClient({ rows: allRows }: { rows: ComplianceRow[] }) {
                       </span>
                     </Link>
                   </td>
-                  <td className="px-4 py-3"><ContractCell c={r.contract} /></td>
+                  <td className="px-4 py-3"><DocsCell doc={docOf(r.id)} c={r.contract} /></td>
                   <td className="px-4 py-3">
                     {r.directives.missing.length === 0
                       ? <span className="text-[12px] text-navy/60">✓ {r.directives.acknowledged}/{r.directives.required}</span>

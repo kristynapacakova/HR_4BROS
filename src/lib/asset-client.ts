@@ -1,6 +1,7 @@
 'use client'
 
-import { DEMO_ASSETS, ASSET_TYPES } from './mock-data'
+import { useEffect, useState } from 'react'
+import { DEMO_ASSETS, ASSET_TYPES, DEMO_TEAM, PERSONA_EMAIL_BY_ID } from './mock-data'
 
 export interface AssetRecord {
   id: string
@@ -81,3 +82,24 @@ export function deleteAsset(id: string) {
 export function assetTypeLabel(type: string) {
   return ASSET_TYPES.find(t => t.value === type)?.label || type
 }
+
+/** Komu majetek patří — sjednotí demo id osob (demo-employee-1) s id z týmu (t2). */
+export function assetOwnerId(assignedTo: string | null): string | null {
+  if (!assignedTo) return null
+  if (DEMO_TEAM.some(m => m.id === assignedTo)) return assignedTo
+  const email = PERSONA_EMAIL_BY_ID[assignedTo]
+  return DEMO_TEAM.find(m => m.email === email)?.id ?? assignedTo
+}
+
+/** Majetek (živě) — pro předávací protokol a upozornění při deaktivaci. */
+export function useAssets(): AssetRecord[] {
+  const [list, setList] = useState<AssetRecord[]>([])
+  useEffect(() => {
+    const refresh = () => setList(loadAssets())
+    refresh()
+    window.addEventListener(ASSET_CHANGED_EVENT, refresh)
+    return () => window.removeEventListener(ASSET_CHANGED_EVENT, refresh)
+  }, [])
+  return list
+}
+export const assetsOf = (list: AssetRecord[], personId: string) => list.filter(a => assetOwnerId(a.assignedTo) === personId)

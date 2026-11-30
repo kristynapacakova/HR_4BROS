@@ -1,9 +1,11 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Upload, Eye, Download, Trash2, X, Check, PenLine, ChevronDown, Search } from 'lucide-react'
+import { Upload, Eye, Download, Trash2, X, Check, PenLine, ChevronDown, Search, Archive, ArchiveRestore } from 'lucide-react'
 import { DEMO_TEAM, TEAM_DEPARTMENTS, CONTRACT_TEMPLATES } from '@/lib/mock-data'
-import { useFlowContracts, flowAsStored, isFlowItem, flowIdOf, removeFlowContract } from '@/lib/contract-flow-client'
+import { isFlowItem, flowIdOf, removeFlowContract, archiveFlowContract } from '@/lib/contract-flow-client'
+import { useDocuments } from '@/lib/hr/documents-client'
+import { DOC_KINDS, TYPE_SHORT, kindType, matchKind, isRequiredDocType, type DocKind, type PersonDocState } from '@/lib/hr/documents'
 import { useContractTemplates } from '@/lib/contract-template-client'
 import { printFlowContract } from '@/lib/print-contract'
 import { Avatar, personView, useProfiles } from '@/app/team/teamPeople'
@@ -11,47 +13,21 @@ import { departmentColor } from '@/lib/team-colors'
 import { pushNotification } from '@/lib/notifications-client'
 import { useIsActive } from '@/lib/user-status-client'
 import {
-  useStoredContracts, addStoredContract, updateStoredContract, removeStoredContract,
+  addStoredContract, updateStoredContract, removeStoredContract, archiveStoredContract,
   openStoredContract, downloadStoredContract, CONTRACT_DOC_TYPES, type StoredContract, type StoredContractStatus,
 } from '@/lib/contract-file-client'
 
 const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('cs-CZ') : '—')
 const TYPE_BY_EMPLOYMENT: Record<string, string> = { HPP: 'HPP', DPP: 'DPP', DPC: 'DPČ', ICO: 'IČO' }
 
-/* ── povinné dokumenty podle typu spolupráce (NDA je součástí smlouvy) ── */
-type DocKind = { key: string; label: string; type: string; name: (et: string) => string }
-const MAIN_NAME: Record<string, string> = { HPP: 'Pracovní smlouva (HPP)', DPP: 'Dohoda o provedení práce', DPC: 'Dohoda o pracovní činnosti', ICO: 'Smlouva o poskytování služeb' }
-export const DOC_KINDS: DocKind[] = [
-  { key: 'main', label: 'Smlouva', type: '', name: et => MAIN_NAME[et] ?? 'Smlouva' },
-  { key: 'wage', label: 'Mzdový výměr', type: 'Mzdový výměr', name: () => 'Mzdový výměr' },
-  { key: 'office', label: 'Nájem kanceláře', type: 'Nájem kanceláře', name: () => 'Smlouva o nájmu kancelářského místa' },
-  { key: 'dpa', label: 'Zpracovatelská', type: 'Zpracovatelská', name: () => 'Zpracovatelská smlouva' },
-  { key: 'handover', label: 'Předávací protokol', type: 'Předávací protokol', name: () => 'Předávací protokol' },
-  { key: 'gdpr', label: 'GDPR', type: 'GDPR', name: () => 'Souhlas se zpracováním osobních údajů' },
-]
-/** HPP: smlouva, mzdový výměr, předávací protokol, GDPR · IČO: smlouva o službách, nájem kanceláře, zpracovatelská, předávací protokol, GDPR · DPP/DPČ: dohoda, předávací protokol, GDPR (k potvrzení) */
-export const REQUIRED_BY_TYPE: Record<string, string[]> = {
-  HPP: ['main', 'wage', 'handover', 'gdpr'],
-  ICO: ['main', 'office', 'dpa', 'handover', 'gdpr'],
-  DPP: ['main', 'handover', 'gdpr'],
-  DPC: ['main', 'handover', 'gdpr'],
-}
-const kindType = (k: DocKind, et: string) => (k.key === 'main' ? TYPE_BY_EMPLOYMENT[et] ?? 'Jiné' : k.type)
-const matchKind = (k: DocKind) => (c: StoredContract) => (k.key === 'main' ? ['HPP', 'DPP', 'DPČ', 'IČO'].includes(c.type) : c.type === k.type)
-const requiredFor = (et: string) => DOC_KINDS.filter(k => (REQUIRED_BY_TYPE[et] ?? ['main', 'gdpr']).includes(k.key))
-const isRequiredDoc = (c: StoredContract) => DOC_KINDS.some(k => matchKind(k)(c))
-
-type PState = 'ok' | 'waiting' | 'missing'
-/** chybí povinný dokument → chybí; jinak nějaký nepodepsaný → čeká na podpis; jinak v pořádku */
-function personState(list: StoredContract[], et: string): PState {
-  if (requiredFor(et).some(k => !list.some(matchKind(k)))) return 'missing'
-  return list.some(c => c.status === 'UNSIGNED') ? 'waiting' : 'ok'
-}
+/* pravidla povinných dokumentů jsou společná pro celou aplikaci: src/lib/hr/documents.ts */
+type PState = PersonDocState
 const STATE_UI: Record<PState, { label: string; bar: string }> = {
   missing: { label: 'Chybí dokument', bar: 'bg-navy' },
   waiting: { label: 'Čeká na podpis', bar: 'bg-gold' },
   ok: { label: 'V pořádku', bar: 'bg-[rgba(13,33,79,0.08)]' },
 }
+const daysTo = (d: Date) => Math.ceil((new Date(d).getTime() - Date.now()) / 86400000)
 
 /** značky stavu dokumentu — stejné v buňkách i ve vysvětlivkách */
 function Mark({ kind, small }: { kind: 'ok' | 'sign' | 'missing' | 'na'; small?: boolean }) {
@@ -68,14 +44,13 @@ const GRID = 'grid grid-cols-[minmax(190px,1.3fr)_repeat(6,104px)_minmax(120px,1
 /** Přehled smluv všech uživatelů po týmech — na první pohled vidět, co komu chybí nebo čeká na podpis. */
 export function ContractOverview() {
   const profiles = useProfiles()
-  const uploaded = useStoredContracts()
-  // + smlouvy vytvořené ze šablony (od odeslání jednateli; podepsané uživatelem = podepsáno)
-  const flow = useFlowContracts()
+  const { flow, docsOf, stateOf: docStateOf, kindOf, ctxOf } = useDocuments()
   const templates = useContractTemplates(CONTRACT_TEMPLATES)
-  const contracts = [...uploaded, ...flow.map(flowAsStored).filter((x): x is StoredContract => !!x)]
   const flowOf = (c: StoredContract) => flow.find(f => f.id === flowIdOf(c))
   const openDoc = (c: StoredContract) => { const f = isFlowItem(c) ? flowOf(c) : null; if (f) printFlowContract(f, templates); else openStoredContract(c) }
   const downloadDoc = (c: StoredContract) => { const f = isFlowItem(c) ? flowOf(c) : null; if (f) printFlowContract(f, templates); else downloadStoredContract(c) }
+  const [showArchive, setShowArchive] = useState(false)
+  const archive = (c: StoredContract, on: boolean) => (isFlowItem(c) ? archiveFlowContract(flowIdOf(c), on) : archiveStoredContract(c.id, on))
   const [query, setQuery] = useState('')
   const [stateFilter, setStateFilter] = useState<PState | ''>('')
   const [hideOk, setHideOk] = useState(false)
@@ -86,8 +61,8 @@ export function ContractOverview() {
   const isActive = useIsActive()
   // neaktivní uživatelé (Admin → Uživatelé) se v přehledu neukazují; jejich smlouvy zůstávají uložené
   const TEAM = DEMO_TEAM.filter(m => isActive(m.id))
-  const of = (id: string) => contracts.filter(c => c.personId === id)
-  const stateOf = (m: typeof DEMO_TEAM[number]) => personState(of(m.id), m.employmentType)
+  const of = (id: string) => docsOf(id, showArchive)
+  const stateOf = (m: typeof DEMO_TEAM[number]) => docStateOf(m).state
   const person = (id: string) => { const m = DEMO_TEAM.find(x => x.id === id)!; return personView(m, profiles[m.id]) }
   const counts = { missing: 0, waiting: 0, ok: 0 } as Record<PState, number>
   TEAM.forEach(m => { counts[stateOf(m)]++ })
@@ -100,17 +75,23 @@ export function ContractOverview() {
 
   /** buňka dokumentu — vždy ve stejném sloupci, ať jsou chybějící vidět pod sebou */
   const DocCell = ({ m, k }: { m: typeof DEMO_TEAM[number]; k: DocKind }) => {
-    if (!requiredFor(m.employmentType).includes(k)) return <span className="flex justify-center" title="Netýká se"><Mark kind="na" /></span>
-    const items = of(m.id).filter(matchKind(k))
-    if (!items.length) {
+    const st = kindOf(m, k)
+    const items = docsOf(m.id).filter(matchKind(k))
+    if (st === 'na') {
+      const why = k.key === 'office' ? 'Netýká se — bez kanceláře (remote)' : k.key === 'handover' ? 'Netýká se — nemá přidělený majetek' : 'Netýká se'
+      return <span className="flex justify-center" title={why}><Mark kind="na" /></span>
+    }
+    if (st === 'missing' || st === 'outdated') {
+      const since = ctxOf(m).lastSalaryChange
+      const title = st === 'outdated' ? `Nový mzdový výměr — mzda se změnila od ${fmtDate(since)}. Nahrát` : `${k.name(m.employmentType)} chybí — nahrát`
       return (
-        <button type="button" onClick={() => setUpload({ personId: m.id, type: kindType(k, m.employmentType), name: k.name(m.employmentType) })} title={`${k.name(m.employmentType)} chybí — nahrát`} className="flex justify-center hover:opacity-80">
+        <button type="button" onClick={() => setUpload({ personId: m.id, type: kindType(k, m.employmentType), name: k.name(m.employmentType) })} title={title} className="flex justify-center hover:opacity-80">
           <Mark kind="missing" />
         </button>
       )
     }
     const waiting = items.find(c => c.status === 'UNSIGNED')
-    return waiting
+    return st === 'waiting' && waiting
       ? <button type="button" onClick={() => setOpenId(m.id)} title={`${waiting.name} — čeká na podpis`} className="flex justify-center hover:opacity-80"><Mark kind="sign" /></button>
       : <span className="flex justify-center" title={`${items.map(c => c.name).join(', ')} — podepsáno`}><Mark kind="ok" /></span>
   }
@@ -137,6 +118,10 @@ export function ContractOverview() {
         <label className="inline-flex items-center gap-2 text-sm text-navy cursor-pointer">
           <input type="checkbox" checked={hideOk} onChange={e => setHideOk(e.target.checked)} className="w-4 h-4 accent-violet" />
           Skrýt uživatele, kteří mají vše v pořádku
+        </label>
+        <label className="inline-flex items-center gap-2 text-sm text-navy cursor-pointer">
+          <input type="checkbox" checked={showArchive} onChange={e => setShowArchive(e.target.checked)} className="w-4 h-4 accent-violet" />
+          Zobrazit archiv
         </label>
         <button type="button" onClick={() => setUpload({ personId: '' })} className="ml-auto inline-flex items-center gap-2 bg-navy text-white px-4 py-2 text-sm font-semibold hover:bg-violet"><Upload className="w-4 h-4" />Nahrát smlouvu</button>
       </div>
@@ -180,9 +165,10 @@ export function ContractOverview() {
                 <ul>
                   {members.map(m => {
                     const list = of(m.id)
-                    const extras = list.filter(c => !isRequiredDoc(c))
+                    const extras = list.filter(c => !isRequiredDocType(c) && !c.archivedAt)
                     const expanded = openId === m.id
-                    const missingKinds = requiredFor(m.employmentType).filter(k => !list.some(matchKind(k)))
+                    const missingKinds = DOC_KINDS.filter(k => ['missing', 'outdated'].includes(kindOf(m, k)))
+                    const endsIn = m.contractTermType === 'URCITA' && m.contractEndDate ? daysTo(m.contractEndDate) : null
                     return (
                       <li key={m.id} className="border-t border-[rgba(13,33,79,0.06)]">
                         <div className={`${GRID} items-center px-5 py-2`}>
@@ -190,7 +176,13 @@ export function ContractOverview() {
                             <Avatar p={person(m.id)} size={32} fontSize={11} />
                             <span className="min-w-0">
                               <span className="block text-sm font-semibold text-navy truncate group-hover:text-violet">{m.name}</span>
-                              <span className="block text-[11px] text-navy/50 truncate"><b className="font-semibold text-navy/70">{TYPE_BY_EMPLOYMENT[m.employmentType]}</b> · {m.position}</span>
+                              <span className="block text-[11px] text-navy/50 truncate"><b className="font-semibold text-navy/70">{TYPE_SHORT[m.employmentType]}</b> · {m.position}</span>
+                              {endsIn !== null && (
+                                <span className={`inline-block mt-0.5 text-[10px] font-bold uppercase tracking-[0.04em] px-1.5 py-0.5 ${endsIn < 0 ? 'bg-navy text-white' : endsIn <= 60 ? 'bg-gold text-navy' : 'text-navy/50'}`}
+                                  title={`Smlouva na dobu určitou do ${fmtDate(new Date(m.contractEndDate!).toISOString())}`}>
+                                  {endsIn < 0 ? 'Smlouva skončila' : endsIn <= 60 ? `Končí za ${endsIn} dní` : `do ${fmtDate(new Date(m.contractEndDate!).toISOString())}`}
+                                </span>
+                              )}
                             </span>
                           </button>
                           {DOC_KINDS.map(k => <DocCell key={k.key} m={m} k={k} />)}
@@ -211,8 +203,8 @@ export function ContractOverview() {
                             <ul className="ml-11 bg-white border border-[rgba(13,33,79,0.1)] divide-y divide-[rgba(13,33,79,0.06)]">
                               {list.length === 0 && missingKinds.length === 0 && <li className="px-4 py-3 text-sm text-navy/50">Zatím žádné dokumenty.</li>}
                               {list.map(c => (
-                                <li key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                                  <span className="flex-1 min-w-[200px] text-sm text-navy"><b className="font-semibold">{c.name}</b> <span className="text-navy/50 text-xs">· {c.type}{c.signedAt ? ` · podepsáno ${fmtDate(c.signedAt)}` : ''} · nahráno {fmtDate(c.uploadedAt)}</span></span>
+                                <li key={c.id} className={`flex flex-wrap items-center gap-3 px-4 py-2.5 ${c.archivedAt ? 'opacity-60' : ''}`}>
+                                  <span className="flex-1 min-w-[200px] text-sm text-navy"><b className="font-semibold">{c.name}</b> <span className="text-navy/50 text-xs">· {c.type}{c.signedAt ? ` · podepsáno ${fmtDate(c.signedAt)}` : ''} · nahráno {fmtDate(c.uploadedAt)}{c.archivedAt ? ` · archivováno ${fmtDate(c.archivedAt)}` : ''}</span></span>
                                   {c.status !== 'SIGNED' && isFlowItem(c)
                                     ? <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.06em] bg-gold text-navy px-1.5 py-0.5"><PenLine className="w-3 h-3" />{c.notes}</span>
                                     : c.status === 'SIGNED'
@@ -220,6 +212,7 @@ export function ContractOverview() {
                                     : <button type="button" onClick={() => updateStoredContract(c.id, { status: 'SIGNED', signedAt: new Date().toISOString().slice(0, 10) })} title="Označit jako podepsanou" className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.06em] bg-gold text-navy px-1.5 py-0.5 hover:bg-navy hover:text-white"><PenLine className="w-3 h-3" />Čeká na podpis · označit ✓</button>}
                                   <button type="button" onClick={() => openDoc(c)} className="p-1 text-navy/50 hover:text-navy" title="Otevřít"><Eye className="w-4 h-4" /></button>
                                   <button type="button" onClick={() => downloadDoc(c)} className="p-1 text-navy/50 hover:text-navy" title={isFlowItem(c) ? 'Stáhnout PDF' : 'Stáhnout'}><Download className="w-4 h-4" /></button>
+                                  <button type="button" onClick={() => archive(c, !c.archivedAt)} className="p-1 text-navy/45 hover:text-navy" title={c.archivedAt ? 'Vrátit z archivu' : 'Archivovat (skryje se, nezapočítává se, jde dohledat)'}>{c.archivedAt ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}</button>
                                   {isFlowItem(c)
                                     ? <button type="button" onClick={() => { if (confirm(c.status === 'SIGNED' ? `Smazat PODEPSANOU smlouvu „${c.name}“ u uživatele ${m.name}?\n\nZmizí i z jeho Dokumentů. Nejde to vrátit.` : `Smazat nepodepsanou smlouvu „${c.name}“ u uživatele ${m.name}?`)) removeFlowContract(flowIdOf(c)) }} className="p-1 text-navy/35 hover:text-navy" title="Smazat (jen HR)"><Trash2 className="w-4 h-4" /></button>
                                     : <button type="button" onClick={() => { if (confirm(`Smazat „${c.name}“ u uživatele ${m.name}?\n\nSoubor zmizí i z jeho Dokumentů. Nejde to vrátit.`)) removeStoredContract(c.id) }} className="p-1 text-navy/35 hover:text-navy" title="Smazat (jen HR)"><Trash2 className="w-4 h-4" /></button>}

@@ -5,6 +5,7 @@ import { Upload, Download, Trash2, ChevronLeft, ChevronRight } from 'lucide-reac
 import { DEMO_TEAM } from '@/lib/mock-data'
 import { Avatar, personView, useProfiles } from '@/app/team/teamPeople'
 import { pushNotification } from '@/lib/notifications-client'
+import { useActiveInMonth } from '@/lib/user-status-client'
 import {
   loadPayslipFiles, savePayslipFile, removePayslipFile, openPayslipFile, payslipKey,
   PAYSLIP_FILES_CHANGED_EVENT, type PayslipFile,
@@ -37,7 +38,9 @@ export function PayslipUploadAdmin() {
     return () => window.removeEventListener(PAYSLIP_FILES_CHANGED_EVENT, refresh)
   }, [])
 
-  const people = DEMO_TEAM.filter(m => PAYROLL_TYPES.includes(m.employmentType))
+  const activeInMonth = useActiveInMonth()
+  // jen kdo byl v daném měsíci aktivní (deaktivace k datu v Admin → Uživatelé)
+  const people = DEMO_TEAM.filter(m => PAYROLL_TYPES.includes(m.employmentType) && activeInMonth(m.id, period.year, period.month))
   const label = `${MONTHS[period.month - 1]} ${period.year}`
   const uploaded = people.filter(m => files[payslipKey(m.id, period.month, period.year)]).length
 

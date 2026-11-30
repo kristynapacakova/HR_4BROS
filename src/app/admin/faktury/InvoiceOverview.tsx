@@ -8,6 +8,7 @@ import { loadInvoiceStatuses, saveInvoiceStatus, invoiceStatusKey, INVOICE_STATU
 import { loadTeamAdjustments, saveTeamAdjustments, TEAM_ADJUSTMENT_CHANGED_EVENT } from '@/lib/team-adjustment-client'
 import { loadSalaryChanges, saveSalaryChanges, SALARY_CHANGE_CHANGED_EVENT } from '@/lib/salary-change-client'
 import { pushNotification } from '@/lib/notifications-client'
+import { useActiveInMonth } from '@/lib/user-status-client'
 
 const MONTH_NAMES_CZ = ['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec']
 
@@ -239,7 +240,9 @@ export function InvoiceOverview({ employees, invoices, canPropose, proposerId, p
   const pendingAdjustments = adjustments.filter((a) => a.status === 'PENDING')
   const pendingRateChanges = salaryChanges.filter((c) => c.status === 'PENDING')
 
-  const rows = employees.map((emp) => ({
+  const activeInMonth = useActiveInMonth()
+  // jen kdo byl v daném měsíci aktivní (deaktivace k datu v Admin → Uživatelé)
+  const rows = employees.filter((emp) => activeInMonth(emp.id, year, month)).map((emp) => ({
     emp,
     invoice: invoices.find((i) => i.employeeId === emp.id && i.month === month && i.year === year) ?? null,
   }))

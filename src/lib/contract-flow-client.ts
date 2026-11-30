@@ -22,6 +22,8 @@ export interface FlowContract extends Contract {
   /** znění šablony a údaje firmy zmrazené při vytvoření — pozdější úprava šablony podepsanou smlouvu nezmění */
   snapshot?: Omit<ContractTemplate, 'createdAt'>
   company?: DocCompany
+  /** archivováno (jen HR) — nezapočítává se, jde dohledat */
+  archivedAt?: Date | null
   /** důkaz podpisu uživatele z DocuSeal */
   employeeSignature?: { submissionId: string; documentHash: string; provider: string }
 }
@@ -34,7 +36,7 @@ export const isLocked = (c: Pick<Contract, 'status'>) => c.status === 'SIGNED'
 
 const KEY = 'fb-flow-contracts'
 export const FLOW_CONTRACTS_CHANGED_EVENT = 'fb-flow-contracts-changed'
-const DATE_KEYS = ['createdAt', 'sentToManagementAt', 'managementSignedAt', 'sentToEmployeeAt', 'employeeSignedAt'] as const
+const DATE_KEYS = ['createdAt', 'sentToManagementAt', 'managementSignedAt', 'sentToEmployeeAt', 'employeeSignedAt', 'archivedAt'] as const
 
 function load(): FlowContract[] {
   try {
@@ -52,6 +54,11 @@ function write(list: FlowContract[]) {
 }
 
 export function addFlowContract(c: FlowContract) { write([c, ...load()]) }
+/** Archivovat / vrátit z archivu (jen HR) — i podepsanou; obsah se nemění. */
+export function archiveFlowContract(id: string, archived: boolean) {
+  write(load().map(c => (c.id === id ? { ...c, archivedAt: archived ? new Date() : null } : c)))
+}
+
 /** Smazat (jen HR) — i podepsanou, UI vždy chce potvrzení. */
 export function removeFlowContract(id: string) { write(load().filter(c => c.id !== id)) }
 
@@ -122,5 +129,6 @@ export function flowAsStored(c: FlowContract): StoredContract | null {
     signedAt: c.employeeSignedAt ? new Date(c.employeeSignedAt).toISOString().slice(0, 10) : null,
     notes: waitingFor, uploadedAt: new Date(c.createdAt).toISOString(),
     fileName: `${c.templateName}.pdf`, fileType: 'application/pdf', size: 0,
+    archivedAt: c.archivedAt ? new Date(c.archivedAt).toISOString() : null,
   }
 }

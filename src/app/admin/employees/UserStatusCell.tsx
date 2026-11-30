@@ -3,14 +3,15 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import type { PersonRecord } from '@/lib/mock-data'
-import { useUserStatuses, statusOf, deactivateUser, reactivateUser } from '@/lib/user-status-client'
+import { useUserStatuses, statusOf, deactivateUser, reactivateUser, activeOn, scheduledEnd, cancelDeactivation } from '@/lib/user-status-client'
+import { useAssets, assetsOf } from '@/lib/asset-client'
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString('cs-CZ')
 const today = () => new Date().toISOString().slice(0, 10)
 
 export function useStatusFilter(people: PersonRecord[]) {
   const map = useUserStatuses()
-  const isActive = (id: string) => map[id]?.active !== false
+  const isActive = (id: string) => (map[id] ? activeOn(map[id]) : true)
   const inactive = people.filter(p => !isActive(p.id)).length
   return { isActive, counts: { active: people.length - inactive, inactive } }
 }
@@ -25,6 +26,8 @@ export function UserStatusCell({ person, mode = 'row' }: { person: PersonRecord;
   const [date, setDate] = useState(today())
   const [reason, setReason] = useState('')
   const returns = st.periods.length - 1
+  const ending = scheduledEnd(st)
+  const myAssets = assetsOf(useAssets(), person.id)
 
   const confirm = () => {
     if (dialog === 'off') deactivateUser(person.id, person.startDate, date, reason.trim())
@@ -36,11 +39,15 @@ export function UserStatusCell({ person, mode = 'row' }: { person: PersonRecord;
   return (
     <div className={mode === 'row' ? 'min-w-[140px] text-center' : ''}>
       {mode === 'action' ? (
-        st.active && <button type="button" onClick={() => open('off')} className="text-xs font-semibold border border-navy/30 text-navy px-3 py-1.5 hover:border-navy">Deaktivovat uživatele</button>
+        st.active && (ending
+          ? <span className="inline-flex items-center gap-2 text-xs text-navy">Deaktivace naplánovaná k {fmt(ending)}
+              <button type="button" onClick={() => cancelDeactivation(person.id, person.startDate)} className="font-semibold text-navy/60 hover:text-violet underline underline-offset-2">Zrušit</button></span>
+          : <button type="button" onClick={() => open('off')} className="text-xs font-semibold border border-navy/30 text-navy px-3 py-1.5 hover:border-navy">Deaktivovat k datu…</button>)
       ) : st.active ? (
         <>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-navy"><span className="w-2 h-2 bg-mint" />Aktivní</span>
           <span className="block text-[11px] text-navy/45">od {fmt(last.start)}{returns > 0 ? ` · ${returns}× návrat` : ''}</span>
+          {ending && <span className="inline-block mt-0.5 text-[10px] font-bold uppercase tracking-[0.06em] bg-gold text-navy px-1.5 py-0.5">Končí {fmt(ending)}</span>}
         </>
       ) : (
         <>
@@ -60,13 +67,20 @@ export function UserStatusCell({ person, mode = 'row' }: { person: PersonRecord;
             <div className="p-5 space-y-4 text-sm text-navy">
               <p className="text-navy/70">
                 {dialog === 'off'
-                  ? 'Uživatel se nebude moct přihlásit a zmizí z Týmu, Dashboardu a přehledů. Smlouvy, dokumenty, výplaty i historie zůstanou — když se vrátí, jen ho znovu aktivuješ.'
+                  ? 'Do zvoleného dne je uživatel normálně aktivní. Od dalšího dne se nepřihlásí a zmizí z Týmu, Dashboardu, přehledů, odměn i fakturace. Smlouvy, dokumenty, výplaty i historie zůstanou — když se vrátí, jen ho znovu aktivuješ.'
                   : 'Uživatel se znovu přihlásí stejným účtem a vrátí se do Týmu i přehledů. Začne mu nové období spolupráce, předchozí historie zůstane. Zkontroluj smlouvy — ke každému návratu obvykle patří nová.'}
               </p>
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-[0.06em] text-navy/60 mb-1">{dialog === 'off' ? 'Poslední den spolupráce' : 'Datum návratu'}</label>
+                <label className="block text-[11px] font-bold uppercase tracking-[0.06em] text-navy/60 mb-1">{dialog === 'off' ? 'Poslední den spolupráce (deaktivuje se od dalšího dne)' : 'Datum návratu'}</label>
                 <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full border border-[rgba(13,33,79,0.25)] px-3 py-2 text-sm text-navy bg-white focus:outline-none focus:border-violet" />
               </div>
+              {dialog === 'off' && myAssets.length > 0 && (
+                <div className="bg-gold/25 border border-gold px-3 py-2.5 text-[13px]">
+                  <p className="font-semibold">Nezapomeň převzít zpět majetek ({myAssets.length}):</p>
+                  <ul className="mt-1 list-disc pl-5 text-navy/80">{myAssets.map(a => <li key={a.id}>{a.name}{a.serialNumber ? ` · ${a.serialNumber}` : ''}</li>)}</ul>
+                  <p className="text-[11px] text-navy/60 mt-1">Vrácení zapiš v Admin panel → Majetek.</p>
+                </div>
+              )}
               {dialog === 'off' && (
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-[0.06em] text-navy/60 mb-1">Důvod (nepovinné, vidí jen HR)</label>

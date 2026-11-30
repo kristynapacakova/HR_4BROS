@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Eye, Check, RotateCcw } from 'lucide-react'
 import { DEMO_TEAM } from '@/lib/mock-data'
 import { officeInvoicesFor, useOfficeInvoiceStatuses, setOfficeInvoicePaid, type OfficeInvoice } from '@/lib/fakturoid'
-import { useIsActive } from '@/lib/user-status-client'
+import { useActiveInMonth } from '@/lib/user-status-client'
 import { OfficeInvoiceModal, OfficeInvoiceStatusTag, usePersonOverrides } from '@/components/OfficeInvoices'
 
 const MONTHS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec']
@@ -14,14 +14,14 @@ const kc = (n: number) => new Intl.NumberFormat('cs-CZ', { maximumFractionDigits
 export function OfficeInvoicesAdmin() {
   const overrides = usePersonOverrides()
   const statuses = useOfficeInvoiceStatuses()
-  const isActive = useIsActive()
+  const activeInMonth = useActiveInMonth()
   const [offset, setOffset] = useState(0)
   const [open, setOpen] = useState<OfficeInvoice | null>(null)
 
   const today = new Date()
   const ref = new Date(today.getFullYear(), today.getMonth() - offset, 1)
   const month = ref.getMonth() + 1, year = ref.getFullYear()
-  const icos = DEMO_TEAM.filter(m => m.employmentType === 'ICO' && isActive(m.id)).sort((a, b) => a.name.localeCompare(b.name, 'cs'))
+  const icos = DEMO_TEAM.filter(m => m.employmentType === 'ICO' && activeInMonth(m.id, year, month)).sort((a, b) => a.name.localeCompare(b.name, 'cs'))
   const rows = icos.map(m => ({ m, inv: officeInvoicesFor(m, overrides[m.id], statuses, today, 24).find(i => i.month === month && i.year === year) }))
   const issued = rows.filter(r => r.inv)
   const unpaid = issued.filter(r => r.inv!.status !== 'PAID')
