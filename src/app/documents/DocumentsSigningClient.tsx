@@ -117,12 +117,12 @@ export function DocumentsSigningClient({ contracts = [], templates: baseTemplate
 
         {signed.map(c => (
           <div key={c.id} className="px-6 py-4 flex items-center gap-4">
-            <div className="w-10 h-10 bg-green-50 flex items-center justify-center flex-shrink-0">
-              <BadgeCheck className="w-5 h-5 text-green-600" />
+            <div className="w-10 h-10 bg-alice flex items-center justify-center flex-shrink-0">
+              <BadgeCheck className="w-5 h-5 text-navy" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-navy">{c.templateName}</p>
-              <p className="text-xs text-green-600 mt-0.5 flex items-center gap-1">
+              <p className="text-xs text-navy mt-0.5 flex items-center gap-1">
                 <ShieldCheck className="w-3 h-3" />
                 Podepsáno elektronicky (DocuSeal) · {c.employeeSignedAt ? new Date(c.employeeSignedAt).toLocaleDateString('cs-CZ') : ''}
               </p>

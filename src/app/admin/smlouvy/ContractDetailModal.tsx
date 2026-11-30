@@ -17,9 +17,9 @@ const STATUS_LABEL: Record<ContractStatus, string> = {
 
 const STATUS_COLOR: Record<ContractStatus, { pill: string; dot: string }> = {
   DRAFT:              { pill: 'bg-slate-100 text-slate-500',  dot: 'bg-slate-300' },
-  PENDING_MANAGEMENT: { pill: 'bg-amber-50 text-amber-700',   dot: 'bg-amber-400' },
-  PENDING_EMPLOYEE:   { pill: 'bg-blue-50 text-blue-700',     dot: 'bg-blue-400' },
-  SIGNED:             { pill: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
+  PENDING_MANAGEMENT: { pill: 'bg-gold text-navy', dot: 'bg-gold' },
+  PENDING_EMPLOYEE:   { pill: 'bg-gold text-navy', dot: 'bg-gold' },
+  SIGNED:             { pill: 'bg-alice text-navy/60', dot: 'bg-navy/30' },
 }
 
 function fillPlaceholders(body: string, values: Record<string, string>): string {

@@ -14,6 +14,7 @@ Stav: listopad 2026. Aplikace dnes nemá databázi — data jsou v `src/lib/mock
 | 5 | [Schránka, notifikace, akce, docházka, Dashboard](05-komunikace-akce-dochazka.md) | anonymita, notifikace, Google Kalendář, TrackDeck, úkoly na Dashboardu |
 | 6 | [**K rozhodnutí**](06-k-rozhodnuti.md) | integrace a pravidla, která je potřeba rozhodnout (s prázdným sloupcem na odpověď) |
 | 7 | [Chyby a nesoulady](07-chyby-a-nesoulady.md) | co jsme při průzkumu našli, 🔧 = jde opravit už teď |
+| 8 | [**Stav a úkoly**](08-stav-a-ukoly.md) | co je v demu hotové, co čeká na ostrou verzi, co zbývá rozhodnout |
 
 Souvisí: [docs/datovy-model.md](../datovy-model.md) — model plnění (smlouvy, směrnice, BOZP) a seznam klíčů v prohlížeči; kód v `src/lib/hr/` (`model.ts` = entity a pravidla, `source.ts` = jediné místo, odkud se berou data).
 

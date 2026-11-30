@@ -35,7 +35,7 @@ export function MyContracts({ personId }: { personId?: string }) {
                 <span className="block text-[11px] text-navy/55">{c.type}{c.signedAt ? ` · podepsáno ${new Date(c.signedAt).toLocaleDateString('cs-CZ')}` : ''}</span>
               </span>
               {c.status === 'SIGNED'
-                ? <span className="text-[10px] font-bold uppercase tracking-[0.06em] bg-mint text-navy px-2 py-1">Podepsaná</span>
+                ? <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-navy/55 px-2 py-1">✓ Podepsaná</span>
                 : <span className="text-[10px] font-bold uppercase tracking-[0.06em] bg-gold text-navy px-2 py-1">Čeká na podpis</span>}
               <button type="button" onClick={() => openDoc(c)} title="Otevřít" className="p-1.5 text-navy/50 hover:text-navy"><Eye className="w-4 h-4" /></button>
               <button type="button" onClick={() => downloadDoc(c)} title="Stáhnout PDF" className="p-1.5 text-navy/50 hover:text-navy"><Download className="w-4 h-4" /></button>

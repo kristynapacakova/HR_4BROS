@@ -72,9 +72,9 @@ const MONTHS_GEN = ['ledna', 'února', 'března', 'dubna', 'května', 'června',
 
 function InvoiceStatusBadge({ status }: { status: InvoicePaymentStatus }) {
   const style =
-    status === 'ZAPLACENO' ? 'bg-green-50 text-green-700' :
-    status === 'CEKA_NA_UHRADU' ? 'bg-amber-50 text-amber-700' :
-    'bg-red-50 text-red-600'
+    status === 'ZAPLACENO' ? 'text-navy/55' :
+    status === 'CEKA_NA_UHRADU' ? 'bg-gold text-navy' :
+    'bg-navy text-white'
   return <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${style}`}>{INVOICE_STATUS_LABELS[status]}</span>
 }
 
@@ -185,7 +185,7 @@ function IcoMonthRow({ p, benefitType, sportRequests, expenseRequests, employeeI
                   {otherItems.map((it) => (
                     <div key={it.label} className="flex items-center justify-between gap-4">
                       <span className="text-slate-500">{it.label}</span>
-                      <span className={`font-medium ${it.amount > 0 ? 'text-green-600' : 'text-red-500'}`}>
+                      <span className={`font-medium ${it.amount > 0 ? 'text-navy' : 'text-navy'}`}>
                         {it.amount > 0 ? '+' : '−'}{fmt(Math.abs(it.amount), 'CZK')}
                       </span>
                     </div>
@@ -332,7 +332,7 @@ function HppMonthRow({ p, benefitType, sportRequests, expenseRequests, employeeN
               {vacationDays > 0 && (
                 <div className="flex items-center justify-between gap-4 pt-2 border-t border-white">
                   <span className="text-slate-500 flex items-center gap-1.5">
-                    <Plane className="w-3.5 h-3.5 text-green-500 flex-shrink-0" />
+                    <Plane className="w-3.5 h-3.5 text-navy flex-shrink-0" />
                     Dovolená — {vacationDays} {vacationDays === 1 ? 'den' : vacationDays < 5 ? 'dny' : 'dní'}
                   </span>
                   <span className="text-xs text-slate-400">zahrnuto ve mzdě, bez srážky</span>
@@ -343,7 +343,7 @@ function HppMonthRow({ p, benefitType, sportRequests, expenseRequests, employeeN
                   {otherItems.map((it) => (
                     <div key={it.label} className="flex items-center justify-between gap-4">
                       <span className="text-slate-500">{it.label}</span>
-                      <span className={`font-medium ${it.amount > 0 ? 'text-green-600' : 'text-red-500'}`}>
+                      <span className={`font-medium ${it.amount > 0 ? 'text-navy' : 'text-navy'}`}>
                         {it.amount > 0 ? '+' : '−'}{fmt(Math.abs(it.amount), 'CZK')}
                       </span>
                     </div>
@@ -684,22 +684,22 @@ export function PayslipsClient({
                         <p className="text-[11px] text-slate-400"><ReceiptLink requestId={exp.id} fileName={exp.receiptName} /> · {MONTH_NAMES[exp.month - 1]} {exp.year}</p>
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
-                        <span className={`text-sm font-semibold ${exp.sign === 'MINUS' ? 'text-red-500' : 'text-navy'}`}>
+                        <span className={`text-sm font-semibold ${exp.sign === 'MINUS' ? 'text-navy' : 'text-navy'}`}>
                           {exp.sign === 'MINUS' ? '−' : '+'}{fmt(exp.amount, exp.currency)}
                         </span>
                         {exp.status === 'APPROVED' && (
-                          <span className="flex items-center gap-1 text-[11px] font-medium text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
+                          <span className="flex items-center gap-1 text-[11px] font-medium text-navy/60 bg-alice px-2 py-0.5 rounded-full">
                             <CheckCircle2 className="w-3 h-3" /> Schváleno
                           </span>
                         )}
                         {exp.status === 'REJECTED' && (
-                          <span className="flex items-center gap-1 text-[11px] font-medium text-red-600 bg-red-50 px-2 py-0.5 rounded-full">
+                          <span className="flex items-center gap-1 text-[11px] font-medium text-white bg-navy px-2 py-0.5 rounded-full">
                             <XCircle className="w-3 h-3" /> Zamítnuto
                           </span>
                         )}
                         {exp.status === 'PENDING' && (
                           <>
-                            <span className="flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                            <span className="flex items-center gap-1 text-[11px] font-medium text-navy bg-gold px-2 py-0.5 rounded-full">
                               <Clock className="w-3 h-3" /> Čeká na HR
                             </span>
                             {exp.kind === 'expense' && (
@@ -718,7 +718,7 @@ export function PayslipsClient({
                             <button
                               type="button"
                               onClick={() => (exp.kind === 'expense' ? deleteExpense(exp.id) : deleteSportDoc(exp.id))}
-                              className="p-1.5 text-slate-300 hover:text-red-500 rounded-full hover:bg-red-50 transition-colors"
+                              className="p-1.5 text-slate-300 hover:text-navy rounded-full hover:bg-alice transition-colors"
                               title="Smazat"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -749,7 +749,7 @@ export function PayslipsClient({
                           type="button"
                           onClick={() => setExpSign('PLUS')}
                           className={`px-3 py-2  text-sm font-medium border-2 transition-colors ${
-                            expSign === 'PLUS' ? 'border-green-500 bg-green-50 text-green-700' : 'border-slate-200 text-slate-500'
+                            expSign === 'PLUS' ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'
                           }`}
                         >
                           + Chci proplatit
@@ -758,7 +758,7 @@ export function PayslipsClient({
                           type="button"
                           onClick={() => setExpSign('MINUS')}
                           className={`px-3 py-2  text-sm font-medium border-2 transition-colors ${
-                            expSign === 'MINUS' ? 'border-red-400 bg-red-50 text-red-600' : 'border-slate-200 text-slate-500'
+                            expSign === 'MINUS' ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'
                           }`}
                         >
                           − Strhnout z {isICO ? 'faktury' : 'odměny'}
@@ -882,7 +882,7 @@ export function PayslipsClient({
                         </button>
                       </span>
                       <span className="flex items-center gap-2 flex-shrink-0">
-                        <span className="font-medium text-green-600">+{fmt(icoExpenses.reduce((s, e) => s + e.amount, 0), 'CZK')}</span>
+                        <span className="font-medium text-navy">+{fmt(icoExpenses.reduce((s, e) => s + e.amount, 0), 'CZK')}</span>
                         <InvoiceStatusBadge status={officeInvoiceStatus} />
                       </span>
                     </div>
@@ -901,7 +901,7 @@ export function PayslipsClient({
               {!isICO && vacationDays > 0 && (
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-slate-500 flex items-center gap-1.5">
-                    <Plane className="w-3.5 h-3.5 text-green-500 flex-shrink-0" />
+                    <Plane className="w-3.5 h-3.5 text-navy flex-shrink-0" />
                     Dovolená — {vacationDays} {vacationDays === 1 ? 'den' : vacationDays < 5 ? 'dny' : 'dní'}
                   </span>
                   <span className="text-xs text-slate-400">zahrnuto ve mzdě, bez srážky</span>
@@ -911,10 +911,10 @@ export function PayslipsClient({
               {benefitType === 'SPORT_CONTRIBUTION' && (
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-slate-500 flex items-center gap-1.5">
-                    <Dumbbell className="w-3.5 h-3.5 text-green-500 flex-shrink-0" />
+                    <Dumbbell className="w-3.5 h-3.5 text-navy flex-shrink-0" />
                     Příspěvek na sport {approvedThisMonth ? '' : '(čeká na schválení)'}
                   </span>
-                  <span className={`font-medium ${approvedThisMonth ? 'text-green-600' : 'text-slate-400'}`}>
+                  <span className={`font-medium ${approvedThisMonth ? 'text-navy' : 'text-slate-400'}`}>
                     {approvedThisMonth ? `+${fmt(SPORT_CONTRIBUTION_AMOUNT, 'CZK')}` : '—'}
                   </span>
                 </div>
@@ -923,10 +923,10 @@ export function PayslipsClient({
               {benefitType === 'MULTISPORT' && isICO && (
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-slate-500 flex items-center gap-1.5">
-                    <Dumbbell className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
+                    <Dumbbell className="w-3.5 h-3.5 text-navy/60 flex-shrink-0" />
                     Multisport — doplatek nad příspěvek firmy
                   </span>
-                  <span className="font-medium text-red-500">
+                  <span className="font-medium text-navy">
                     −{fmt(MULTISPORT_MONTHLY_COST - SPORT_CONTRIBUTION_AMOUNT, 'CZK')}
                   </span>
                 </div>
@@ -935,10 +935,10 @@ export function PayslipsClient({
               {approvedExpensesThisMonth.map((exp) => (
                 <div key={exp.id} className="flex items-center justify-between gap-4">
                   <span className="text-slate-500 flex items-center gap-1.5">
-                    <Receipt className={`w-3.5 h-3.5 flex-shrink-0 ${exp.sign === 'MINUS' ? 'text-red-400' : 'text-green-500'}`} />
+                    <Receipt className={`w-3.5 h-3.5 flex-shrink-0 ${exp.sign === 'MINUS' ? 'text-navy' : 'text-navy'}`} />
                     {exp.title}
                   </span>
-                  <span className={`font-medium ${exp.sign === 'MINUS' ? 'text-red-500' : 'text-green-600'}`}>
+                  <span className={`font-medium ${exp.sign === 'MINUS' ? 'text-navy' : 'text-navy'}`}>
                     {exp.sign === 'MINUS' ? '−' : '+'}{fmt(exp.amount, exp.currency)}
                   </span>
                 </div>
@@ -948,11 +948,11 @@ export function PayslipsClient({
                 <div>
                   <button onClick={() => setShowSickDetail(s => !s)} className="w-full flex items-center justify-between gap-4 text-left">
                     <span className="text-slate-500 flex items-center gap-1.5">
-                      <Stethoscope className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+                      <Stethoscope className="w-3.5 h-3.5 text-navy flex-shrink-0" />
                       Nemoc — {sickDays} {sickDays === 1 ? 'den' : sickDays < 5 ? 'dny' : 'dní'}
                       <ChevronDown className={`w-3.5 h-3.5 text-slate-300 transition-transform ${showSickDetail ? 'rotate-180' : ''}`} />
                     </span>
-                    <span className="font-medium text-red-500">−{fmt(sick.deduction, 'CZK')}</span>
+                    <span className="font-medium text-navy">−{fmt(sick.deduction, 'CZK')}</span>
                   </button>
                   {showSickDetail && (
                     <div className="mt-3 bg-[#f3f0fd] p-4 space-y-1.5">

@@ -28,8 +28,8 @@ export function ESignField({ documentId, documentTitle, documentHtml, signer, wh
   }
   if (done) {
     return (
-      <div className="border border-mint bg-mint/15 p-4 flex items-start gap-3">
-        <span className="w-9 h-9 bg-mint flex items-center justify-center flex-shrink-0"><CheckCircle2 className="w-5 h-5 text-navy" /></span>
+      <div className="border border-[rgba(13,33,79,0.14)] bg-alice p-4 flex items-start gap-3">
+        <span className="w-9 h-9 bg-white flex items-center justify-center flex-shrink-0"><CheckCircle2 className="w-5 h-5 text-navy" /></span>
         <div className="min-w-0 text-sm">
           <p className="font-semibold text-navy">Podepsáno elektronicky · DocuSeal</p>
           <p className="text-navy/70">{signer.name} · {fmtDateTime(done.signedAt)}</p>

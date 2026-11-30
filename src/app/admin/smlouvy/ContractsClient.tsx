@@ -40,15 +40,15 @@ const STATUS_LABEL: Record<ContractStatus, string> = {
 }
 
 const STATUS_COLOR: Record<ContractStatus, string> = {
-  DRAFT: 'bg-slate-100 text-slate-600',
-  PENDING_MANAGEMENT: 'bg-gold-tint text-gold-dark',
-  PENDING_EMPLOYEE: 'bg-violet/10 text-violet',
-  SIGNED: 'bg-mint-tint text-mint-dark',
+  DRAFT: 'border border-navy/20 text-navy/60',
+  PENDING_MANAGEMENT: 'bg-gold text-navy',
+  PENDING_EMPLOYEE: 'bg-gold text-navy',
+  SIGNED: 'bg-alice text-navy/60',
 }
 
 const TYPE_COLOR: Record<string, string> = {
   HPP: 'bg-navy/10 text-navy',
-  DPP: 'bg-mint-tint text-mint-dark',
+  DPP: 'bg-alice text-navy',
   DPC: 'bg-violet/10 text-violet',
   ICO: 'bg-gold-tint text-gold-dark',
   OBECNA: 'bg-slate-100 text-slate-600',
@@ -416,7 +416,7 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
                           {c.status === 'SIGNED' && (
                             <button
                               onClick={() => printFlowContract(c, templates)}
-                              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-mint-tint text-mint-dark text-xs font-medium hover:bg-mint/20 transition-colors"
+                              className="flex items-center gap-1.5 px-2.5 py-1.5 border border-navy/25 text-navy text-xs font-medium hover:border-navy transition-colors"
                             >
                               <CheckCircle2 className="w-3 h-3" />
                               PDF
@@ -648,8 +648,8 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
                     <tr key={a.id} className="hover:bg-slate-50 transition-colors">
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 bg-red-50 flex items-center justify-center flex-shrink-0">
-                            <FileText className="w-4 h-4 text-red-400" />
+                          <div className="w-8 h-8 bg-alice flex items-center justify-center flex-shrink-0">
+                            <FileText className="w-4 h-4 text-navy" />
                           </div>
                           <div>
                             <p className="font-medium text-navy">{a.name}</p>
@@ -689,7 +689,7 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
                           </a>
                           <button
                             onClick={() => deleteArchived(a.id)}
-                            className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 transition-colors"
+                            className="p-1.5 text-slate-300 hover:text-navy hover:bg-alice transition-colors"
                             title="Odstranit z archivu"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -719,7 +719,7 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
             <div className="px-6 py-5 space-y-4 overflow-y-auto">
               {/* Drop zone */}
               <div
-                className={`border-2 border-dashed p-6 text-center transition-colors cursor-pointer ${uploadDrag ? 'border-violet bg-violet/5' : uploadFile ? 'border-mint bg-mint-tint' : 'border-slate-200 hover:border-violet/40'}`}
+                className={`border-2 border-dashed p-6 text-center transition-colors cursor-pointer ${uploadDrag ? 'border-violet bg-violet/5' : uploadFile ? 'border-navy bg-alice' : 'border-slate-200 hover:border-violet/40'}`}
                 onDragOver={e => { e.preventDefault(); setUploadDrag(true) }}
                 onDragLeave={() => setUploadDrag(false)}
                 onDrop={handleFileDrop}
@@ -734,9 +734,9 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
                 />
                 {uploadFile ? (
                   <>
-                    <CheckCircle2 className="w-8 h-8 text-green-500 mx-auto mb-2" />
-                    <p className="text-sm font-medium text-green-700">{uploadFile.name}</p>
-                    <p className="text-xs text-green-500 mt-0.5">{(uploadFile.size / 1024).toFixed(0)} KB · klikněte pro změnu</p>
+                    <CheckCircle2 className="w-8 h-8 text-navy mx-auto mb-2" />
+                    <p className="text-sm font-medium text-navy">{uploadFile.name}</p>
+                    <p className="text-xs text-navy mt-0.5">{(uploadFile.size / 1024).toFixed(0)} KB · klikněte pro změnu</p>
                   </>
                 ) : (
                   <>
