@@ -57,7 +57,8 @@
 
 ## Docházka, dovolená, absence — v portálu nejsou
 **Rozhodnuto (HR, 12/2026):** dovolená, nemoc a ostatní absence se řeší **jen v TrackDecku**. Portál je **neobsahuje a s TrackDeckem není propojený vůbec** (ani absence, ani hodiny OSVČ).
-- Odstraněno: `/time-off`, `/admin/leave-requests`, `/admin/leave-calendar` (Docházka firmy), záložka volna v Můj účet, nahrání neschopenky, sloupec Dovolená a srážka za nemoc ve výplatách, pole nárok dovolené u člověka.
+- Odstraněno: `/time-off`, `/admin/leave-requests`, `/admin/leave-calendar` (Docházka firmy), záložka volna v Můj účet, automatický výpočet dovolené a nemoci ve výplatách, pole nárok dovolené u člověka.
+- **Zůstává přes doklady (kap. 3):** neschopenku nahraje každý jako doklad; srážku za nemoc nebo neplacené volno zadá HR ručně za člověka (− položka ve výplatě).
 - V Pravidlech zůstává jen text firemních pravidel (dovolená, nemoc) a orientační kalkulačka náhrady při nemoci.
 - Zbytky v `mock-data.ts` (`DEMO_LEAVE_REQUESTS`, `DEMO_TEAM_LEAVES`, `annualLeaveDays`) se nikde nepoužívají — do databáze je nepřenášet.
 

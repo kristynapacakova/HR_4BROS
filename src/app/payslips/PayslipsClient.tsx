@@ -79,7 +79,7 @@ function IcoMonthRow({ p, benefitType, sportRequests, expenseRequests, employeeI
   const [showOtherDetail, setShowOtherDetail] = useState(false)
 
   const monthSportApproved = sportRequests.some(r => r.status === 'APPROVED' && r.month === p.month && r.year === p.year)
-  const monthExpenses = expenseRequests.filter(e => e.status === 'APPROVED' && e.month === p.month && e.year === p.year)
+  const monthExpenses = expenseRequests.filter(e => e.status === 'APPROVED' && e.amount > 0 && e.month === p.month && e.year === p.year)
   const sportAmount =
     benefitType === 'SPORT_CONTRIBUTION' && monthSportApproved ? SPORT_CONTRIBUTION_AMOUNT :
     0
@@ -242,7 +242,7 @@ function HppMonthRow({ p, benefitType, sportRequests, expenseRequests, employeeN
   const file = personId ? files[payslipKey(personId, p.month, p.year)] : undefined
 
   const monthSportApproved = sportRequests.some(r => r.status === 'APPROVED' && r.month === p.month && r.year === p.year)
-  const monthExpenses = expenseRequests.filter(e => e.status === 'APPROVED' && e.month === p.month && e.year === p.year)
+  const monthExpenses = expenseRequests.filter(e => e.status === 'APPROVED' && e.amount > 0 && e.month === p.month && e.year === p.year)
   const sportAmount = benefitType === 'SPORT_CONTRIBUTION' && monthSportApproved ? SPORT_CONTRIBUTION_AMOUNT : 0
 
   const otherItems = [
@@ -416,6 +416,9 @@ export function PayslipsClient({
   const [expTitle, setExpTitle] = useState('')
   const [expAmount, setExpAmount] = useState('')
   const [expCategory, setExpCategory] = useState('SPORT')
+  const [expSickFrom, setExpSickFrom] = useState('')
+  const [expSickTo, setExpSickTo] = useState('')
+  const isSick = expCategory === 'NESCHOPENKA'
   const [expMonth, setExpMonth] = useState(() => new Date().getMonth() + 1)
   const [expYear, setExpYear] = useState(() => new Date().getFullYear())
   const [expSectionOpen, setExpSectionOpen] = useState(false)
@@ -465,7 +468,7 @@ export function PayslipsClient({
     .filter(r => r.employeeId === employeeId)
     .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
   const myExpensesThisMonth = myExpenses.filter(r => r.month === now.getMonth() + 1 && r.year === now.getFullYear())
-  const approvedExpensesThisMonth = myExpensesThisMonth.filter(r => r.status === 'APPROVED')
+  const approvedExpensesThisMonth = myExpensesThisMonth.filter(r => r.status === 'APPROVED' && r.amount > 0)
 
   // Sjednocený seznam dokladů (obecné výdaje + doklady na sport) — vidět hned po odeslání, se stavem.
   const myDocs = [
@@ -481,7 +484,7 @@ export function PayslipsClient({
   const myDocsThisMonth = myDocs.filter((d) => d.month === now.getMonth() + 1 && d.year === now.getFullYear())
 
   const resetExpenseForm = () => {
-    setExpTitle(''); setExpAmount(''); setExpCategory('SPORT')
+    setExpTitle(''); setExpAmount(''); setExpCategory('SPORT'); setExpSickFrom(''); setExpSickTo('')
     setExpMonth(new Date().getMonth() + 1); setExpYear(new Date().getFullYear())
     setAddingExpense(false); setEditingExpenseId(null)
     if (expFileRef.current) expFileRef.current.value = ''
@@ -490,6 +493,7 @@ export function PayslipsClient({
   const startEditExpense = (exp: ExpenseRequest) => {
     setEditingExpenseId(exp.id)
     setExpTitle(exp.title)
+    setExpSickFrom(exp.sickFrom ?? ''); setExpSickTo(exp.sickTo ?? '')
     setExpAmount(String(exp.amount))
     setExpCategory(exp.category)
     setExpMonth(exp.month)
@@ -509,15 +513,20 @@ export function PayslipsClient({
     e.preventDefault()
     const file = expFileRef.current?.files?.[0]
     const amt = Number(expAmount)
-    if (!employeeId || !expTitle.trim() || !amt || amt <= 0) return
+    const dm = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return `${d}. ${m}.` }
+    const sickTitle = isSick && expSickFrom && expSickTo ? `Neschopenka ${dm(expSickFrom)}–${dm(expSickTo)} ${expSickTo.slice(0, 4)}` : ''
+    if (!employeeId) return
+    if (isSick ? !sickTitle || expSickTo < expSickFrom : !employeeId || !expTitle.trim() || !amt || amt <= 0) return
+    const sickPatch = isSick ? { sickFrom: expSickFrom, sickTo: expSickTo } : { sickFrom: undefined, sickTo: undefined }
 
     if (editingExpenseId) {
       const existing = expenseRequests.find((r) => r.id === editingExpenseId)
       if (!existing) return
       const updated: ExpenseRequest = {
         ...existing,
-        title: expTitle.trim(),
-        amount: amt,
+        title: isSick ? sickTitle : expTitle.trim(),
+        amount: isSick ? (editingExpenseId ? expenseRequests.find(r => r.id === editingExpenseId)?.amount ?? 0 : 0) : amt,
+        ...sickPatch,
         sign: 'PLUS',
         category: expCategory,
         month: expMonth,
@@ -551,8 +560,9 @@ export function PayslipsClient({
         id: `exp-${Date.now()}`,
         employeeId,
         employeeName: employeeName ?? '',
-        title: expTitle.trim(),
-        amount: amt,
+        title: isSick ? sickTitle : expTitle.trim(),
+        amount: isSick ? (editingExpenseId ? expenseRequests.find(r => r.id === editingExpenseId)?.amount ?? 0 : 0) : amt,
+        ...sickPatch,
         sign: 'PLUS',
         currency: 'CZK',
         category: expCategory,
@@ -644,9 +654,8 @@ export function PayslipsClient({
           {expSectionOpen && (
             <div className="px-5 pb-5">
               <p className="text-xs text-slate-400 mb-4">
-                Nahraj doklad — příspěvek na sport, náklad ke klientovi, cestovné apod. Zvol, jestli si to chceš nechat
-                proplatit (+), nebo naopak nechat strhnout z {isICO ? 'faktury' : 'odměny'} (−). Po schválení HR se to
-                promítne do {isICO ? 'faktury' : 'odměny'} za daný měsíc. Doklad na sport najdeš pak i v záložce Benefity.
+                Nahraj doklad — příspěvek na sport, náklad ke klientovi, cestovné, neschopenku apod. Po schválení HR se
+                částka přičte k {isICO ? 'faktuře' : 'odměně'} za daný měsíc. Doklad na sport najdeš pak i v záložce Benefity.
                 Po skončení měsíce se tu ukazuje zase jen nový, čistý měsíc — starší doklady najdeš v rozpisu daného
                 měsíce v přehledu níže.
               </p>
@@ -663,7 +672,7 @@ export function PayslipsClient({
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
                         <span className={`text-sm font-semibold ${exp.sign === 'MINUS' ? 'text-navy' : 'text-navy'}`}>
-                          {exp.sign === 'MINUS' ? '−' : '+'}{fmt(exp.amount, exp.currency)}
+                          {exp.amount > 0 ? <>{exp.sign === 'MINUS' ? '−' : '+'}{fmt(exp.amount, exp.currency)}</> : <span className="text-xs font-normal text-slate-400">náhradu doplní HR</span>}
                         </span>
                         {exp.status === 'APPROVED' && (
                           <span className="flex items-center gap-1 text-[11px] font-medium text-navy/60 bg-alice px-2 py-0.5 rounded-full">
@@ -720,6 +729,33 @@ export function PayslipsClient({
               ) : (
                 <form onSubmit={submitExpense} className="space-y-3 pt-1">
                   <div>
+                    <label className="block text-xs font-medium text-slate-500 mb-1">Kam to spadá</label>
+                    <select
+                      value={expCategory}
+                      onChange={(e) => setExpCategory(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet focus:border-transparent"
+                    >
+                      {EXPENSE_CATEGORIES.filter((c) => !editingExpenseId || c.value !== 'SPORT').map((c) => (
+                        <option key={c.value} value={c.value}>{c.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {isSick ? (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-500 mb-1">Neschopenka od</label>
+                        <input type="date" value={expSickFrom} required onChange={(e) => { setExpSickFrom(e.target.value); if (e.target.value) { setExpMonth(Number(e.target.value.slice(5, 7))); setExpYear(Number(e.target.value.slice(0, 4))) } }}
+                          className="w-full px-3 py-2 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-violet focus:border-transparent" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-500 mb-1">do (poslední den)</label>
+                        <input type="date" value={expSickTo} min={expSickFrom} required onChange={(e) => setExpSickTo(e.target.value)}
+                          className="w-full px-3 py-2 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-violet focus:border-transparent" />
+                      </div>
+                      <p className="col-span-2 text-[11px] text-slate-400">Nahraj potvrzení o pracovní neschopnosti. Náhradu za dny nemoci (podle Pravidel) doplní HR a přičte ji k {isICO ? 'faktuře' : 'odměně'}.</p>
+                    </div>
+                  ) : (<>
+                  <div>
                     <label className="block text-xs font-medium text-slate-500 mb-1">Co to bylo</label>
                     <input
                       type="text"
@@ -730,7 +766,7 @@ export function PayslipsClient({
                       className="w-full px-3 py-2 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-violet focus:border-transparent"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div>
                     <div>
                       <label className="block text-xs font-medium text-slate-500 mb-1">Částka (Kč)</label>
                       <input
@@ -742,19 +778,8 @@ export function PayslipsClient({
                         className="w-full px-3 py-2 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-violet focus:border-transparent"
                       />
                     </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-500 mb-1">Kam to spadá</label>
-                      <select
-                        value={expCategory}
-                        onChange={(e) => setExpCategory(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet focus:border-transparent"
-                      >
-                        {EXPENSE_CATEGORIES.filter((c) => !editingExpenseId || c.value !== 'SPORT').map((c) => (
-                          <option key={c.value} value={c.value}>{c.label}</option>
-                        ))}
-                      </select>
-                    </div>
                   </div>
+                  </>)}
                   <div>
                     <label className="block text-xs font-medium text-slate-500 mb-1">Za jaké období (do kterého měsíce se má propsat)</label>
                     <div className="grid grid-cols-2 gap-3">

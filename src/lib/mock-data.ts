@@ -46,6 +46,9 @@ export interface ExpenseRequest {
   status: 'PENDING' | 'APPROVED' | 'REJECTED'
   requestedAt: string
   seenByEmployee?: boolean
+  /** u neschopenky: první a poslední den pracovní neschopnosti (YYYY-MM-DD); částka = náhrada, kterou doplní HR (0 = jen evidence) */
+  sickFrom?: string
+  sickTo?: string
 }
 
 export const EXPENSE_CATEGORIES = [
@@ -53,7 +56,15 @@ export const EXPENSE_CATEGORIES = [
   { value: "REPREZENTACE", label: "Náklad ke klientovi (oběd, kafe…)" },
   { value: "CESTOVNÉ", label: "Cestovné" },
   { value: "VZDĚLÁVÁNÍ", label: "Vzdělávání" },
+  { value: "NESCHOPENKA", label: "Neschopenka (pracovní neschopnost)" },
   { value: "JINE", label: "Jiné" },
+]
+
+/** Srážky z odměny — zadává jen HR (Přehled odměn → Doklady → Zadat za člověka → Srážka). */
+export const DEDUCTION_CATEGORIES = [
+  { value: "SRAZKA_NEMOC", label: "Srážka — nemoc" },
+  { value: "SRAZKA_VOLNO", label: "Srážka — neplacené volno" },
+  { value: "SRAZKA_JINE", label: "Jiná srážka" },
 ]
 
 // ── Salary Raise Info ─────────────────────────────────────────────────────
