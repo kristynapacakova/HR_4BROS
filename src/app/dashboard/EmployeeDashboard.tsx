@@ -14,6 +14,7 @@ import { useFlowContracts } from '@/lib/contract-flow-client'
 import { useDocuments } from '@/lib/hr/documents-client'
 import { DOC_KINDS } from '@/lib/hr/documents'
 import { loadSignatory } from '@/lib/contract-signatory'
+import { useCompanyEvents, upcomingEvents } from '@/lib/company-events-client'
 
 /**
  * Dashboard pro zaměstnance a OSVČ: navy hlavička s odpočtem do faktury/výplaty,
@@ -114,35 +115,11 @@ function useNick(firstName: string, meId?: string) {
   return nick?.trim() || toVocativeCz(firstName)
 }
 
-/* Nejbližší akce — stejné zdroje jako Kalendář akcí (ruční akce + Google iCal). Bez nich ukázka. */
-type UpEvent = { id: string; title: string; date: string; demo?: boolean }
-const DEMO_EVENTS = (): UpEvent[] => {
-  const y = new Date().getFullYear()
-  return [
-    { id: 'd1', title: 'Snídaně s celou firmou', date: `${y}-12-03`, demo: true },
-    { id: 'd2', title: 'Vánoční večírek 4Bros', date: `${y}-12-18`, demo: true },
-    { id: 'd3', title: 'Kancelář zavřená — svátky', date: `${y}-12-23`, demo: true },
-  ]
-}
+/* Nejbližší akce — zadává HR v portálu (Kalendář akcí · správa), odtud jdou do sdíleného Google Kalendáře. */
+type UpEvent = { id: string; title: string; date: string; time?: string }
 function useUpcomingEvents(): UpEvent[] {
-  const [list, setList] = useState<UpEvent[]>([])
-  useEffect(() => {
-    const today = new Date(); today.setHours(0, 0, 0, 0)
-    const keep = (e: UpEvent) => new Date(e.date).getTime() >= today.getTime()
-    let local: UpEvent[] = []
-    try { local = JSON.parse(localStorage.getItem('fb-company-events') ?? '[]') } catch { /* noop */ }
-    let ics = ''
-    try { ics = localStorage.getItem('fb-events-ics') ?? '' } catch { /* noop */ }
-    const finish = (g: UpEvent[]) => {
-      const all = [...g, ...local].filter(keep).sort((a, b) => a.date.localeCompare(b.date))
-      setList(all.length ? all : DEMO_EVENTS().filter(keep))
-    }
-    if (!ics) { finish([]); return }
-    fetch(`/api/events?url=${encodeURIComponent(ics)}`).then(r => r.json())
-      .then(d => finish(((d.events ?? []) as { title: string; date: string }[]).map((e, i) => ({ id: `g${i}`, title: e.title, date: e.date }))))
-      .catch(() => finish([]))
-  }, [])
-  return list
+  const { list } = useCompanyEvents()
+  return upcomingEvents(list).map(e => ({ id: e.id, title: e.title, date: e.on, time: e.time }))
 }
 
 function Corner() {
@@ -270,7 +247,7 @@ export function EmployeeDashboard({ data, footer }: { data: EmployeeDashData; fo
         <section className="bg-white border border-[rgba(13,33,79,0.14)] p-6" style={rise(1)}>
           <div className="flex items-baseline justify-between mb-4">
             <p className="kicker text-navy/55">Kalendář akcí</p>
-            {upcoming[0]?.demo && <span className="text-[10px] text-navy/35">ukázka</span>}
+            
           </div>
           {upcoming.length === 0 ? <p className="text-sm text-navy/55">Zatím nic v kalendáři.</p> : (
             <ul className="space-y-3">
@@ -286,7 +263,7 @@ export function EmployeeDashboard({ data, footer }: { data: EmployeeDashData; fo
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold text-navy">{e.title}</span>
-                      <span className="block text-[11px] text-navy/50">{days === 0 ? 'dnes' : days === 1 ? 'zítra' : `za ${days} ${plural(days, 'den', 'dny', 'dní')}`}</span>
+                      <span className="block text-[11px] text-navy/50">{days === 0 ? 'dnes' : days === 1 ? 'zítra' : `za ${days} ${plural(days, 'den', 'dny', 'dní')}`}{e.time ? ` · ${e.time}` : ''}</span>
                     </span>
                   </li>
                 )

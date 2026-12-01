@@ -44,13 +44,15 @@
 
 **Dnes notifikaci nevytváří (k rozhodnutí):** nová zpráva ve schránce, nová žádost o dovolenou, nový doklad / žádost o sport / vzdělávání, nová směrnice, smlouva k podpisu, blížící se BOZP, nová akce. **E-mail ani Slack se neposílá** (knihovna na e-maily je nainstalovaná, ale nepoužitá).
 
-## Firemní akce a Google Kalendář
-- `CompanyEvent`: název, datum (jen den, bez času a konce), zdroj (Google / ruční).
-- HR přidá ruční akci nebo napojí Google Kalendář (tajná iCal adresa) v kartě akcí na Dashboardu.
-- Načítání z Google: jen `https://calendar.google.com`, dnes + 60 dní, max 20 akcí; ročně opakované akce ano, ostatní opakování, vícedenní akce a zrušené akce se ignorují; čas a časová zóna se zahodí.
-- Karta „Kalendář akcí“ pro všechny: max 4 nejbližší; když nic není, ukáže **ukázkové akce**.
-- ⚠️ **Akce i napojení kalendáře jsou uložené jen v prohlížeči HR** — zaměstnanci vidí vždy jen ukázku. → Nastavení na serveru.
-- ⚠️ Tajná iCal adresa jde v adrese požadavku → do nastavení na serveru.
+## Firemní akce a sdílený Google Kalendář
+**Zdrojem je HR portál.** HR zadává akce na Dashboardu v kartě „Kalendář akcí · správa“. Portál je automaticky zapisuje do sdíleného Google Kalendáře firmy, který mají všichni. Upravit nebo smazat akci jde jen v portálu a změna se do kalendáře propíše sama.
+- `CompanyEvent`: typ (firemní akce / narozeniny / zavřená kancelář / jiné), název, datum, do (vícedenní), čas (prázdný = celý den), místo, poznámka, u narozenin kdo slaví, opakovat každý rok, stav zápisu (`sync`: odesílám / v kalendáři + `googleEventId`).
+- Narozeniny: HR vybere člověka, datum se předvyplní z profilu a akce se opakuje každý rok.
+- Sdílený kalendář (název + ID `…@group.calendar.google.com`) se nastavuje ozubeným kolečkem v kartě správy.
+- Karta „Kalendář akcí“ na Dashboardu pro všechny: 4 nejbližší akce (u ročních nejbližší výskyt).
+- Kód: `src/lib/company-events-client.ts`, `src/app/dashboard/EventsCard.tsx`.
+- ⏳ **Ostrá verze:** po uložení server zavolá Google Calendar API (`events.insert` / `patch` / `delete`) přes service account s delegací ve Workspace, scope `calendar.events`. Celodenní akce = `start.date` / `end.date`, narozeniny = `RRULE:FREQ=YEARLY`, do `extendedProperties.private.portalId` id z portálu, `googleEventId` uložit do DB. Při chybě zůstane stav „odesílám“ a zkusí se znovu (fronta).
+- Dřívější načítání z Google přes tajnou iCal adresu je zrušené (směr je teď portál → kalendář).
 - Účast na akcích (RSVP) — kód existuje, nepoužívá se.
 
 ## Docházka, dovolená, absence — portál vs. TrackDeck

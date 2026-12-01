@@ -137,7 +137,7 @@ export default async function DashboardPage() {
     <AppShell title="Dashboard" isAdmin={isAdmin} isTL={isTL} userName={session.user.name} userEmail={session.user.email} employmentType={user.employmentType}>
       <EmployeeDashboard
         data={data}
-        footer={isAdmin ? <EventsCard teamBirthdays={DEMO_TEAM.map(m => ({ id: m.id, name: m.name, birthday: m.birthday }))} isAdmin /> : undefined}
+        footer={isAdmin ? <EventsCard /> : undefined}
       />
     </AppShell>
   )

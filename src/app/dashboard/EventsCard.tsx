@@ -1,308 +1,179 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { Cake, CalendarDays, Plus, X, PartyPopper, Settings2, RefreshCw, Link2 } from 'lucide-react'
-import { loadTeamProfiles, TEAM_PROFILE_CHANGED_EVENT } from '@/lib/team-profile-client'
+import { useState } from 'react'
+import { Plus, Pencil, Trash2, Check, Settings2, CalendarDays, Repeat } from 'lucide-react'
+import { DEMO_TEAM } from '@/lib/mock-data'
+import { useProfiles } from '@/app/team/teamPeople'
+import { useIsActive } from '@/lib/user-status-client'
+import {
+  useCompanyEvents, saveCompanyEvent, removeCompanyEvent, upcomingEvents, saveSharedCalendar,
+  EVENT_KIND_LABEL, type CompanyEvent, type EventKind,
+} from '@/lib/company-events-client'
 
-const CZ_MONTHS = ['ledna','února','března','dubna','května','června','července','srpna','září','října','listopadu','prosince']
+const MS = ['led', 'úno', 'bře', 'dub', 'kvě', 'čvn', 'čvc', 'srp', 'zář', 'říj', 'lis', 'pro']
+const KINDS: EventKind[] = ['akce', 'narozeniny', 'zavreno', 'jine']
+const fmt = (iso: string) => new Date(iso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' })
 
-interface TeamBirthday {
-  id: string
-  name: string
-  birthday: string | null
-}
-
-interface Birthday {
-  name: string
-  /** dní do narozenin (0 = dnes) */
-  days: number
-  dateLabel: string
-}
-
-interface CompanyEvent {
-  id: string
-  title: string
-  date: string // ISO yyyy-mm-dd
-  source: 'google' | 'local'
-}
-
-const EVENTS_KEY = 'fb-company-events'
-const ICS_KEY = 'fb-events-ics'
-
-function loadLocal(): CompanyEvent[] {
-  try {
-    const raw = localStorage.getItem(EVENTS_KEY)
-    return raw ? (JSON.parse(raw) as CompanyEvent[]).map(e => ({ ...e, source: 'local' as const })) : []
-  } catch {
-    return []
-  }
-}
-
-function daysUntil(iso: string): number {
-  const now = new Date(); now.setHours(0, 0, 0, 0)
-  const d = new Date(iso); d.setHours(0, 0, 0, 0)
-  return Math.round((d.getTime() - now.getTime()) / 86400000)
-}
-
-function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long' })
-}
+type Draft = Omit<CompanyEvent, 'id' | 'sync'> & { id?: string }
+const EMPTY: Draft = { kind: 'akce', title: '', date: '', endDate: '', time: '', place: '', note: '', yearly: false }
 
 /**
- * Kalendář akcí — propisuje se z Google Kalendáře (tajná iCal adresa),
- * plus narozeniny tento týden z profilů týmu. Ruční přidání jako záloha.
+ * Kalendář akcí — správa pro HR. Co se tu zadá, zapíše se automaticky do sdíleného Google Kalendáře firmy
+ * a ukáže se všem na Dashboardu. Narozeniny se opakují každý rok.
  */
-export function EventsCard({ teamBirthdays, isAdmin }: { teamBirthdays: TeamBirthday[]; isAdmin: boolean }) {
-  const [birthdays, setBirthdays] = useState<Birthday[]>([])
-  const [localEvents, setLocalEvents] = useState<CompanyEvent[]>([])
-  const [googleEvents, setGoogleEvents] = useState<CompanyEvent[]>([])
-  const [icsUrl, setIcsUrl] = useState('')
-  const [icsInput, setIcsInput] = useState('')
-  const [icsError, setIcsError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [hydrated, setHydrated] = useState(false)
-  const [showSettings, setShowSettings] = useState(false)
-  const [adding, setAdding] = useState(false)
-  const [title, setTitle] = useState('')
-  const [date, setDate] = useState('')
+export function EventsCard() {
+  const { list, cal } = useCompanyEvents()
+  const profiles = useProfiles()
+  const isActive = useIsActive()
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [showCal, setShowCal] = useState(false)
+  const [calDraft, setCalDraft] = useState(cal)
+  const [showPast, setShowPast] = useState(false)
 
-  const fetchGoogle = useCallback(async (url: string) => {
-    if (!url) { setGoogleEvents([]); return }
-    setLoading(true)
-    setIcsError(null)
-    try {
-      const res = await fetch(`/api/events?url=${encodeURIComponent(url)}`)
-      const data = await res.json()
-      if (!res.ok) {
-        setIcsError(data.error ?? 'Kalendář se nepodařilo načíst')
-        setGoogleEvents([])
-      } else {
-        setGoogleEvents((data.events as { title: string; date: string }[]).map((e, i) => ({
-          id: `g-${i}-${e.date}`, title: e.title, date: e.date, source: 'google' as const,
-        })))
-      }
-    } catch {
-      setIcsError('Kalendář se nepodařilo načíst')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    setLocalEvents(loadLocal())
-    let url = ''
-    try { url = localStorage.getItem(ICS_KEY) ?? '' } catch { /* noop */ }
-    setIcsUrl(url)
-    setIcsInput(url)
-    setHydrated(true)
-    if (url) fetchGoogle(url)
-  }, [fetchGoogle])
-
-  useEffect(() => {
-    const refresh = () => {
-      const overrides = loadTeamProfiles()
-      const today = new Date(); today.setHours(0, 0, 0, 0)
-      const computed = teamBirthdays
-        .map((m) => {
-          const raw = overrides[m.id]?.birthday !== undefined ? overrides[m.id].birthday : m.birthday
-          if (!raw) return null
-          const [, bm, bd] = raw.split('-').map(Number)
-          let next = new Date(today.getFullYear(), bm - 1, bd)
-          if (next < today) next = new Date(today.getFullYear() + 1, bm - 1, bd)
-          const days = Math.round((next.getTime() - today.getTime()) / 86400000)
-          return { name: m.name, days, dateLabel: `${next.getDate()}. ${CZ_MONTHS[bm - 1]}` }
-        })
-        .filter((b): b is Birthday => b !== null)
-        .sort((a, b) => a.days - b.days)
-      setBirthdays(computed)
-    }
-    refresh()
-    window.addEventListener(TEAM_PROFILE_CHANGED_EVENT, refresh)
-    window.addEventListener('storage', refresh)
-    return () => {
-      window.removeEventListener(TEAM_PROFILE_CHANGED_EVENT, refresh)
-      window.removeEventListener('storage', refresh)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamBirthdays])
-
-  useEffect(() => {
-    if (hydrated) {
-      try { localStorage.setItem(EVENTS_KEY, JSON.stringify(localEvents)) } catch { /* noop */ }
-    }
-  }, [localEvents, hydrated])
-
-  const saveIcs = () => {
-    const url = icsInput.trim()
-    try {
-      if (url) localStorage.setItem(ICS_KEY, url)
-      else localStorage.removeItem(ICS_KEY)
-    } catch { /* noop */ }
-    setIcsUrl(url)
-    setShowSettings(false)
-    fetchGoogle(url)
+  const people = DEMO_TEAM.filter(m => isActive(m.id)).sort((a, b) => a.name.localeCompare(b.name, 'cs'))
+  const birthdayOf = (id: string) => {
+    const m = DEMO_TEAM.find(x => x.id === id)
+    return (profiles[id]?.birthday !== undefined ? profiles[id]?.birthday : m?.birthday) ?? ''
+  }
+  const set = (p: Partial<Draft>) => setDraft(d => (d ? { ...d, ...p } : d))
+  const pickPerson = (id: string) => {
+    const m = DEMO_TEAM.find(x => x.id === id)
+    const b = birthdayOf(id)
+    const y = new Date().getFullYear()
+    set({ personId: id, title: m ? `Narozeniny — ${m.name}` : '', date: b ? `${y}${b.slice(4)}` : '' })
+  }
+  const valid = draft && draft.title.trim() && draft.date && (!draft.endDate || draft.endDate >= draft.date)
+  const submit = () => {
+    if (!draft || !valid) return
+    saveCompanyEvent({ ...draft, title: draft.title.trim(), yearly: draft.kind === 'narozeniny' ? true : draft.yearly, endDate: draft.endDate || undefined, time: draft.time || undefined, place: draft.place?.trim() || undefined, note: draft.note?.trim() || undefined })
+    setDraft(null)
   }
 
-  const addEvent = () => {
-    if (!title.trim() || !date) return
-    setLocalEvents(prev => [...prev, { id: `${Date.now()}`, title: title.trim(), date, source: 'local' }])
-    setTitle(''); setDate(''); setAdding(false)
-  }
-
-  const removeEvent = (id: string) => setLocalEvents(prev => prev.filter(e => e.id !== id))
-
-  const upcoming = [...googleEvents, ...localEvents]
-    .map(e => ({ ...e, days: daysUntil(e.date) }))
-    .filter(e => e.days >= 0)
-    .sort((a, b) => a.days - b.days)
-
-  const weekBirthdays = birthdays.filter(b => b.days <= 7)
-  const empty = upcoming.length === 0 && weekBirthdays.length === 0
+  const upcoming = upcomingEvents(list)
+  const upcomingIds = new Set(upcoming.map(e => e.id))
+  const past = list.filter(e => !upcomingIds.has(e.id)).sort((a, b) => b.date.localeCompare(a.date))
 
   return (
-    <div className="bg-white border border-[rgba(13,33,79,0.14)] p-6">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <h3 className="font-headline text-navy">Kalendář akcí</h3>
-          {icsUrl && !icsError && (
-            <span className="flex items-center gap-1 text-[10px] font-medium text-green-600 bg-green-50 px-2 py-0.5 rounded-full">
-              <Link2 className="w-2.5 h-2.5" />
-              Google Kalendář
-            </span>
-          )}
-          {loading && <RefreshCw className="w-3 h-3 text-slate-300 animate-spin" />}
+    <section className="bg-white border border-[rgba(13,33,79,0.14)]">
+      <div className="flex flex-wrap items-center gap-3 px-6 py-4 border-b border-[rgba(13,33,79,0.08)]">
+        <div className="flex-1 min-w-[220px]">
+          <h3 className="font-headline text-navy" style={{ fontWeight: 600 }}>Kalendář akcí · správa</h3>
+          <p className="text-xs text-navy/55 mt-0.5 flex items-center gap-1.5">
+            <CalendarDays className="w-3.5 h-3.5" />
+            Co sem zadáš, zapíše se samo do sdíleného kalendáře <b className="text-navy">{cal.name}</b> a uvidí to všichni na Dashboardu.
+          </p>
         </div>
-        {isAdmin && (
-          <div className="flex items-center gap-1.5">
-            {!adding && (
-              <button
-                onClick={() => setAdding(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-navy bg-gold hover:bg-gold-dark hover:text-white transition-colors"
-              >
-                <Plus className="w-3 h-3" />
-                Přidat akci
-              </button>
-            )}
-            <button
-              onClick={() => setShowSettings(s => !s)}
-              className="p-1.5 rounded-full text-slate-400 hover:text-navy hover:bg-slate-50 transition-colors"
-              title="Napojit Google Kalendář"
-            >
-              <Settings2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
+        <button type="button" onClick={() => { setCalDraft(cal); setShowCal(v => !v) }} title="Sdílený kalendář" className="p-2 text-navy/50 hover:text-navy"><Settings2 className="w-4 h-4" /></button>
+        {!draft && (
+          <button type="button" onClick={() => setDraft({ ...EMPTY })} className="inline-flex items-center gap-1.5 bg-gold text-navy px-3 py-2 text-[12px] font-bold uppercase tracking-[0.06em] hover:bg-navy hover:text-white transition-colors">
+            <Plus className="w-3.5 h-3.5" />Přidat akci
+          </button>
         )}
       </div>
 
-      {/* Google Calendar settings (admin) */}
-      {isAdmin && showSettings && (
-        <div className="mb-4 p-4 bg-[#F7F4FE] space-y-2">
-          <p className="text-xs font-semibold text-navy">Napojení na Google Kalendář</p>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            V Google Kalendáři otevři <strong>Nastavení kalendáře → Integrovat kalendář</strong> a zkopíruj
-            <strong> „Tajnou adresu ve formátu iCal&ldquo;</strong>. Ideálně pro samostatný kalendář „Four Bros Akce&ldquo;,
-            ať se sem nepropisují pracovní meetingy.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <input
-              className="input flex-1 !bg-white min-w-[240px]"
-              placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"
-              value={icsInput}
-              onChange={e => setIcsInput(e.target.value)}
-            />
-            <button onClick={saveIcs} className="px-4 py-2 rounded-full text-xs font-semibold text-white bg-violet hover:bg-violet-dark transition-colors">
-              Uložit a načíst
+      {showCal && (
+        <div className="px-6 py-4 bg-alice border-b border-[rgba(13,33,79,0.08)] grid sm:grid-cols-[1fr_1.4fr_auto] gap-3 items-end">
+          <label className="text-xs text-navy/60">Název kalendáře<input className="input !bg-white mt-1" value={calDraft.name} onChange={e => setCalDraft({ ...calDraft, name: e.target.value })} /></label>
+          <label className="text-xs text-navy/60">ID kalendáře v Google<input className="input !bg-white mt-1" value={calDraft.id} onChange={e => setCalDraft({ ...calDraft, id: e.target.value })} placeholder="…@group.calendar.google.com" /></label>
+          <button type="button" onClick={() => { saveSharedCalendar(calDraft); setShowCal(false) }} className="bg-navy text-white px-4 py-2 text-sm font-semibold hover:bg-violet">Uložit</button>
+          <p className="sm:col-span-3 text-[11px] text-navy/50">Sdílený kalendář firmy v Google Workspace (Nastavení kalendáře → Integrovat kalendář → ID kalendáře). Portál do něj akce zapisuje, upravuje i maže.</p>
+        </div>
+      )}
+
+      {draft && (
+        <div className="px-6 py-5 bg-alice border-b border-[rgba(13,33,79,0.08)] space-y-3">
+          <div className="flex flex-wrap border border-[rgba(13,33,79,0.14)] bg-white w-fit">
+            {KINDS.map(k => (
+              <button key={k} type="button" onClick={() => set(k === 'narozeniny' ? { kind: k, yearly: true } : { kind: k, personId: undefined, ...(draft.kind === 'narozeniny' ? { title: '', date: '', yearly: false } : {}) })}
+                className={`px-3 py-1.5 text-sm font-semibold ${draft.kind === k ? 'bg-navy text-white' : 'text-navy/60 hover:text-navy'}`}>{EVENT_KIND_LABEL[k]}</button>
+            ))}
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {draft.kind === 'narozeniny' && (
+              <label className="text-xs text-navy/60">Kdo slaví
+                <select className="input !bg-white mt-1" value={draft.personId ?? ''} onChange={e => pickPerson(e.target.value)}>
+                  <option value="">Vyber člověka…</option>
+                  {people.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </label>
+            )}
+            <label className={`text-xs text-navy/60 ${draft.kind === 'narozeniny' ? '' : 'sm:col-span-2'}`}>Název
+              <input className="input !bg-white mt-1" value={draft.title} onChange={e => set({ title: e.target.value })} placeholder={draft.kind === 'zavreno' ? 'Kancelář zavřená — svátky' : 'Grilovačka na terase'} />
+            </label>
+            <label className="text-xs text-navy/60">{draft.kind === 'narozeniny' ? 'Datum narozenin' : 'Datum'}
+              <input type="date" className="input !bg-white mt-1" value={draft.date} onChange={e => set({ date: e.target.value })} />
+            </label>
+            {draft.kind !== 'narozeniny' && (
+              <label className="text-xs text-navy/60">Do (vícedenní)
+                <input type="date" className="input !bg-white mt-1" value={draft.endDate ?? ''} min={draft.date} onChange={e => set({ endDate: e.target.value })} />
+              </label>
+            )}
+            {draft.kind !== 'narozeniny' && draft.kind !== 'zavreno' && (
+              <>
+                <label className="text-xs text-navy/60">Čas <span className="text-navy/40">(prázdné = celý den)</span>
+                  <input type="time" className="input !bg-white mt-1" value={draft.time ?? ''} onChange={e => set({ time: e.target.value })} />
+                </label>
+                <label className="text-xs text-navy/60 sm:col-span-2">Místo
+                  <input className="input !bg-white mt-1" value={draft.place ?? ''} onChange={e => set({ place: e.target.value })} placeholder="Kancelář Křídlovická" />
+                </label>
+              </>
+            )}
+            <label className="text-xs text-navy/60 sm:col-span-2 lg:col-span-4">Poznámka pro kolegy <span className="text-navy/40">(propíše se do popisu v kalendáři)</span>
+              <input className="input !bg-white mt-1" value={draft.note ?? ''} onChange={e => set({ note: e.target.value })} />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {draft.kind === 'narozeniny'
+              ? <span className="text-xs text-navy/55 inline-flex items-center gap-1"><Repeat className="w-3.5 h-3.5" />Narozeniny se v kalendáři opakují každý rok</span>
+              : <label className="text-xs text-navy/70 inline-flex items-center gap-2"><input type="checkbox" checked={!!draft.yearly} onChange={e => set({ yearly: e.target.checked })} />Opakovat každý rok</label>}
+            <span className="flex-1" />
+            <button type="button" onClick={() => setDraft(null)} className="px-3 py-2 text-sm text-navy/60 hover:text-navy">Zrušit</button>
+            <button type="button" onClick={submit} disabled={!valid} className="bg-navy text-white px-4 py-2 text-sm font-semibold hover:bg-violet disabled:opacity-40">
+              {draft.id ? 'Uložit změny' : 'Uložit a poslat do kalendáře'}
             </button>
           </div>
-          {icsError && <p className="text-[11px] text-red-500">{icsError}</p>}
         </div>
       )}
 
-      {/* Add form (admin) */}
-      {isAdmin && adding && (
-        <div className="flex flex-wrap items-center gap-2 mb-4 p-3 bg-[#F7F4FE]">
-          <input
-            className="input !w-52 !bg-white"
-            placeholder="Název akce (grilovačka…)"
-            value={title}
-            onChange={e => setTitle(e.target.value)}
-            autoFocus
-          />
-          <input
-            type="date"
-            className="input !w-40 !bg-white"
-            value={date}
-            onChange={e => setDate(e.target.value)}
-          />
-          <button
-            onClick={addEvent}
-            disabled={!title.trim() || !date}
-            className="px-4 py-2 rounded-full text-xs font-semibold text-white bg-violet hover:bg-violet-dark transition-colors disabled:opacity-40"
-          >
-            Uložit
-          </button>
-          <button
-            onClick={() => { setAdding(false); setTitle(''); setDate('') }}
-            className="px-3 py-2 rounded-full text-xs font-medium text-slate-400 hover:text-navy transition-colors"
-          >
-            Zrušit
-          </button>
-        </div>
-      )}
-
-      {empty ? (
-        <p className="text-sm text-slate-500">
-          {icsUrl ? 'V nejbližších 60 dnech nejsou žádné akce ani narozeniny.' : 'Zatím žádné akce. Napoj Google Kalendář přes nastavení vpravo nahoře.'}
-        </p>
-      ) : (
-        <div className="space-y-2.5">
-          {/* Akce (Google + ruční) */}
-          {upcoming.map(e => (
-            <div key={e.id} className="group flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-alice flex items-center justify-center flex-shrink-0">
-                <PartyPopper className="w-4 h-4 text-navy" />
-              </div>
-              <p className="text-sm text-navy flex-1 min-w-0 truncate">
-                {e.title} <span className="text-slate-400">· {fmtDate(e.date)}</span>
-              </p>
-              <span className="text-xs font-medium text-slate-400 flex-shrink-0">
-                {e.days === 0 ? 'Dnes!' : e.days === 1 ? 'Zítra' : `za ${e.days} dní`}
+      {upcoming.length === 0 && !draft && <p className="px-6 py-8 text-center text-sm text-navy/50">Zatím žádné akce. Přidej první — objeví se ve sdíleném kalendáři i na Dashboardu.</p>}
+      <ul className="divide-y divide-[rgba(13,33,79,0.06)]">
+        {[...upcoming, ...(showPast ? past.map(e => ({ ...e, on: e.date })) : [])].map(e => {
+          const d = new Date(e.on)
+          const isPast = !upcomingIds.has(e.id)
+          return (
+            <li key={e.id} className={`flex items-center gap-4 px-6 py-3 ${isPast ? 'opacity-50' : ''}`}>
+              <span className="bg-alice text-navy w-12 py-1.5 text-center leading-none flex-shrink-0">
+                <span className="block font-headline text-[18px]" style={{ fontWeight: 600 }}>{d.getDate()}</span>
+                <span className="block text-[10px] font-bold uppercase tracking-[0.08em] mt-0.5">{MS[d.getMonth()]}</span>
               </span>
-              {isAdmin && e.source === 'local' && (
-                <button
-                  onClick={() => removeEvent(e.id)}
-                  className="opacity-0 group-hover:opacity-100 p-1 rounded-full text-slate-300 hover:text-red-500 transition-all flex-shrink-0"
-                  title="Smazat akci"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          ))}
-
-          {/* Narozeniny tento týden */}
-          {weekBirthdays.map(b => (
-            <div key={b.name} className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center flex-shrink-0">
-                <Cake className="w-4 h-4 text-amber-500" />
-              </div>
-              <p className="text-sm text-navy flex-1 min-w-0 truncate">
-                {b.name} <span className="text-slate-400">· narozeniny {b.dateLabel}</span>
-              </p>
-              <span className="text-xs font-medium text-slate-400 flex-shrink-0">
-                {b.days === 0 ? 'Dnes! 🎉' : b.days === 1 ? 'Zítra' : `za ${b.days} dní`}
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-semibold text-navy truncate">{e.title}</span>
+                <span className="block text-[11px] text-navy/55 truncate">
+                  {EVENT_KIND_LABEL[e.kind]}
+                  {e.endDate ? ` · do ${fmt(e.endDate)}` : ''}
+                  {e.time ? ` · ${e.time}` : e.kind !== 'narozeniny' ? ' · celý den' : ''}
+                  {e.place ? ` · ${e.place}` : ''}
+                  {e.yearly ? ' · každý rok' : ''}
+                </span>
               </span>
-            </div>
-          ))}
-        </div>
+              <span className="w-32 text-right flex-shrink-0">
+                {e.sync.status === 'synced'
+                  ? <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-navy/55"><Check className="w-3 h-3" />V kalendáři</span>
+                  : <span className="text-[10px] font-bold uppercase tracking-[0.06em] bg-gold text-navy px-1.5 py-0.5">Odesílám…</span>}
+              </span>
+              <span className="flex items-center gap-1 flex-shrink-0">
+                <button type="button" title="Upravit" onClick={() => { const { sync: _s, on: _o, ...rest } = e; void _s; void _o; setDraft({ ...EMPTY, ...rest }) }} className="p-1.5 text-navy/45 hover:text-navy"><Pencil className="w-4 h-4" /></button>
+                <button type="button" title="Smazat z portálu i z kalendáře" onClick={() => { if (confirm(`Smazat „${e.title}“ z portálu i ze sdíleného kalendáře?`)) removeCompanyEvent(e.id) }} className="p-1.5 text-navy/45 hover:text-navy"><Trash2 className="w-4 h-4" /></button>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {past.length > 0 && (
+        <button type="button" onClick={() => setShowPast(v => !v)} className="w-full px-6 py-2.5 text-xs font-semibold text-navy/55 hover:text-violet border-t border-[rgba(13,33,79,0.08)]">
+          {showPast ? 'Skrýt proběhlé' : `Zobrazit proběhlé (${past.length})`}
+        </button>
       )}
-
-      {isAdmin && (
-        <p className="flex items-center gap-1.5 text-[10px] text-slate-300 mt-4">
-          <CalendarDays className="w-3 h-3" />
-          Akce se propisují z napojeného Google Kalendáře. Narozeniny tento týden se doplňují samy z profilů týmu.
-        </p>
-      )}
-    </div>
+    </section>
   )
 }

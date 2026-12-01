@@ -73,7 +73,7 @@ Tyhle věci si teď pamatuje jen prohlížeč, ve kterém se kliklo. Po napojen�
 | `fb-nickname:<personId>` | přezdívka pro oslovení | `TeamProfile.nickname` |
 | `fb-team-profiles` | fotka, výřez, záliby, narozeniny | `TeamProfile` |
 | `fb-pay-schedule` | termíny faktur a výplat | `Settings` |
-| `fb-company-events`, `fb-events-ics` | akce, odkaz na Google Kalendář | `CompanyEvent`, `Settings` |
+| `fb-company-events-v2`, `fb-shared-calendar` | akce zadané HR (zapisují se do sdíleného Google Kalendáře), nastavení kalendáře | `CompanyEvent`, `Settings` |
 | `fb-assets` | majetek | `Asset` |
 | `fb-expense-requests` | doklady k proplacení | `ExpenseRequest` |
 | `fb-benefit-selection`, `fb-sport-requests` | benefity | `BenefitSelection`, `SportRequest` |

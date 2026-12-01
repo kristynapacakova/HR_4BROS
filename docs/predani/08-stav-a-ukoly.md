@@ -19,6 +19,7 @@ Podrobnosti ke každé oblasti jsou v kapitolách 1–7.
 | Smlouva → profil | Údaje uživatele ve smlouvě se předvyplní z Můj účet a co chybí, se do profilu doplní | `src/lib/profile-data-client.ts` |
 | Faktury za kancelář | Vystavená faktura je neměnná; změna částky platí od dalšího měsíce | `freezeIssuedInvoices` v `src/lib/fakturoid.ts` |
 | Šablony | Nahrání z Wordu 1:1 včetně tabulek a příloh; náhled ve vizuálu 4Bros 2026 | `src/lib/template-text.ts`, `src/lib/contract-doc.ts` |
+| Kalendář akcí | HR zadává akce i narozeniny v portálu → zápis do sdíleného Google Kalendáře firmy (simulace) | `src/lib/company-events-client.ts` |
 | Notifikace | Zvonek + e-mail (SMTP, jakmile se nastaví); Slack zatím ne | `pushNotification`, `src/app/api/notify-email/route.ts` |
 
 ## ⏳ Čeká na ostrou verzi (vědomě — demo je simulace)
@@ -29,7 +30,8 @@ Podrobnosti ke každé oblasti jsou v kapitolách 1–7.
 5. **E-maily** — nastavit SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `APP_URL`); posílat ze serveru při události, s frontou.
 6. **Oprávnění na serveru** — všechna pravidla „jen HR“ (úprava/mazání smluv, deaktivace, archivace) hlídat i v API, změny logovat (kdo, kdy, co).
 7. **Přihlášení** — deaktivovaný uživatel nesmí projít Google SSO ani použít platnou session.
-8. **Analytika** (Admin panel) zatím počítá i deaktivované — přepočítat z období spolupráce.
+8. **Google Calendar API** — zápis akcí z portálu do sdíleného kalendáře (service account, `calendar.events`), viz kapitola 5.
+9. **Analytika** (Admin panel) zatím počítá i deaktivované — přepočítat z období spolupráce.
 
 ## ❓ K rozhodnutí
 | Otázka | Odpověď |
