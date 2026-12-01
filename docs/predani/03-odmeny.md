@@ -90,8 +90,8 @@ Průběh:
 ```
 Notifikace člověku při schválení/zamítnutí. ⚠️ TL má na Dashboardu úkol „Schval doklady“, ale stránka je jen pro HR — **rozhodnout, zda TL schvaluje doklady svého týmu.**
 
-### Benefit — MultiSport / příspěvek na sport (`MD:325-334`, `fb-benefit-selection`)
-`MULTISPORT` nebo `SPORT_CONTRIBUTION` na člověka; nastavuje HR. ⚠️ Bez „platí od“ — změna se promítne zpětně do všech měsíců.
+### Benefit — příspěvek na sport (`fb-benefit-selection`)
+`SPORT_CONTRIBUTION` na člověka (jiný sportovní benefit není); nastavuje HR. ⚠️ Bez „platí od“ — změna se promítne zpětně do všech měsíců.
 
 ### SportRequest — žádost o příspěvek na sport (`MD:336-350`, `fb-sport-requests`)
 `month/year`, `receiptName`, stav PENDING → APPROVED/REJECTED (HR). Částka se neukládá, platí vždy 600 Kč.
@@ -133,9 +133,9 @@ Pravidla:
 | R2 | Průměrný hodinový výdělek = mzda × 12 / 2088 h. (Kalkulačka v Pravidlech počítá jinak: mzda / měsíční hodiny.) | systém | `SP:48-51` |
 | R3 | Srážka za nemoc = (mzda za den − náhrada za den) × dny 1–14. ⚠️ Dny od 15. se nesrážejí vůbec (správně by se měla srazit celá mzda, platí ČSSZ). Dny se počítají od začátku měsíce, ne nemoci. | systém | `SP:27-46` |
 | R4 | Dny nemoci/dovolené v měsíci = kalendářní dny schválených absencí (párováno podle jména), vč. víkendů. | systém | `payslips/page.tsx:7-19` |
-| R5 | **Výplata HPP/DPP/DPČ:** K výplatě = čistá + 600 (příspěvek na sport, je-li schválený a nastavený) + Σ schválených dokladů měsíce (±) − srážka za nemoc. MultiSport se u zaměstnanců strhává ze mzdy mimo aplikaci. DPP a DPČ se chovají stejně jako HPP. | | `PC:234-248` |
-| R6 | **Faktura OSVČ:** Celkem = paušál + nájem místa + občerstvení + sport (+600 příspěvek / **−390** MultiSport: firma platí 600 z 990) + Σ schválených dokladů. | OSVČ | `PC:81-96` |
-| R7 | Doklad se počítá jen jako APPROVED, do měsíce, který si člověk zvolil. Nový doklad musí mít název, částku > 0 a soubor (obrázek/PDF). | | `PC:501-525` |
+| R5 | **Výplata HPP/DPP/DPČ:** K výplatě = čistá + 600 (příspěvek na sport, je-li schválený a nastavený) + Σ schválených dokladů měsíce (+) − srážka za nemoc. DPP a DPČ se chovají stejně jako HPP. | | `PC:234-248` |
+| R6 | **Faktura OSVČ:** Celkem = paušál + nájem místa + občerstvení + sport (+600 příspěvek, je-li schválený) + Σ schválených dokladů. | OSVČ | `PC:81-96` |
+| R7 | Doklad se počítá jen jako APPROVED, do měsíce, který si člověk zvolil. Nový doklad musí mít název, částku > 0 a soubor (obrázek/PDF). **Doklad je vždy jen + položka** (proplacení), strhnutí z odměny přes doklad není. **HR může doklad zadat za kohokoli** (Přehled odměn → Doklady → „Zadat doklad za člověka“): rovnou schválený, soubor nepovinný, člověk dostane upozornění. | | `PC:501-525` |
 | R8 | Platná odměna OSVČ = poslední schválená trvalá změna s účinností ≤ měsíc; jinak `salaryAmount` z faktury. Nesoulad s fakturou → „⚠ neodpovídá“. | HR, TL | `IO:133-139, 363-383` |
 | R9 | Celkem v přehledu faktur = platná odměna + nájem + občerstvení + další + Σ schválených TL úprav měsíce. ⚠️ Nezahrnuje doklady ani sport — Moje odměna zase nezahrnuje TL úpravy → **dvě různá „celkem“**. | HR, TL | `IO:141-144` |
 | R10 | TL přehled faktur = OSVČ členové jeho týmu (podle přeřazení TL). HPP členové se nezobrazí. | TL | `TeamFakturaceClient.tsx:37-41` |
@@ -148,7 +148,6 @@ Pravidla:
 3. **Faktury z e-mailu** (`invoice@fourbros.cz`) — integrace neexistuje.
 4. **Výplatní pásky** — zdroj (mzdová účetní / mzdový systém) a PDF.
 5. **Úložiště souborů** pro doklady (dnes jen název souboru).
-6. **MultiSport u HPP** — strhává se mimo aplikaci; má být v aplikaci?
 7. **Export pro mzdovou účetní** — schválené doklady, sport, TL úpravy a změny odměn za měsíc nikam neodcházejí.
 8. ~~Admin Přehled odměn běží na vymyšlených datech~~ ✅ teď ze stejného generátoru jako Moje odměna.
 9. Výpočet nemoci je orientační — reálně mzdová účetní.
@@ -156,7 +155,7 @@ Pravidla:
 ## Natvrdo → mají být nastavení
 | Hodnota | Návrh |
 |---|---|
-| Příspěvek na sport 600 Kč, MultiSport 990 Kč | firemní nastavení s platností od |
+| Příspěvek na sport 600 Kč | firemní nastavení s platností od |
 | Vzdělávací budget 10 000 Kč | nastavení + budget na člověka **a rok** |
 | Redukční hranice, sazby, 14 dní, 2088 h, 8 h/den | roční tabulka parametrů (mění se každý rok) |
 | Termíny 10. / 18. | nastavení (dnes v prohlížeči) |
@@ -166,7 +165,7 @@ Pravidla:
 
 ## Doporučení pro databázi
 - Jedno `personId` všude (viz [01](01-identita-a-opravneni.md)).
-- **Měsíční mzdový podklad** na člověka a období, který sloučí pásku/fakturu, doklady, sport, MultiSport, TL úpravy, změny odměny a nemoc — aby zaměstnanec, TL i HR viděli **stejné** „celkem“.
+- **Měsíční mzdový podklad** na člověka a období, který sloučí pásku/fakturu, doklady, sport, TL úpravy, změny odměny a nemoc — aby zaměstnanec, TL i HR viděli **stejné** „celkem“.
 - Benefit s `platí od / do`.
 - Auditní log změn stavů.
 - **Uzávěrka měsíce** po výplatním dni — pak už nejde měnit doklady.

@@ -310,19 +310,15 @@ export const DEMO_EDU_REQUESTS: EduRequest[] = [
 ]
 
 // ── Sportovní benefit ───────────────────────────────────────────────────────
-// HR nastaví každému člověku buď Multisport kartu, nebo příspěvek na sport.
-// Příspěvek na sport (600 Kč/měsíc) žádá zaměstnanec/OSVČ s dokladem, HR schvaluje.
-// Multisport u zaměstnanců se strhává ze mzdy standardně (mimo appku).
-// Multisport u OSVČ: firma přispívá 600 Kč, zbytek ceny karty se odečte z odměny za daný měsíc.
+// HR nastaví člověku příspěvek na sport (600 Kč/měsíc). Žádá zaměstnanec/OSVČ s dokladem, HR schvaluje.
 
-export type BenefitType = 'MULTISPORT' | 'SPORT_CONTRIBUTION'
+export type BenefitType = 'SPORT_CONTRIBUTION'
 
 export const SPORT_CONTRIBUTION_AMOUNT = 600
-export const MULTISPORT_MONTHLY_COST = 990
 
 export const DEMO_BENEFIT_SELECTION: Record<string, BenefitType> = {
-  [DEMO_USER.id]: 'MULTISPORT',
-  [DEMO_USER_ICO.id]: 'MULTISPORT',
+  [DEMO_USER.id]: 'SPORT_CONTRIBUTION',
+  [DEMO_USER_ICO.id]: 'SPORT_CONTRIBUTION',
   [DEMO_TL.id]: 'SPORT_CONTRIBUTION',
 }
 

@@ -92,7 +92,6 @@ export function BenefitAdmin({ employees, seedRequests }: { employees: Employee[
                     className="px-3 py-1.5 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-violet focus:border-transparent bg-white"
                   >
                     <option value="" disabled>— vyber —</option>
-                    <option value="MULTISPORT">Multisport karta</option>
                     <option value="SPORT_CONTRIBUTION">Příspěvek na sport ({fmt(SPORT_CONTRIBUTION_AMOUNT)}/měs.)</option>
                   </select>
                 </div>

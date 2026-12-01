@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Banknote, ChevronDown, TrendingUp, Clock, Download, Stethoscope, Dumbbell, Receipt, Upload, CheckCircle2, XCircle, Trash2, Pencil, Plane, Eye } from 'lucide-react'
 import { computeSickPay } from '@/app/profile/panels/SickPayCard'
 import {
-  DEMO_BENEFIT_SELECTION, DEMO_SPORT_REQUESTS, SPORT_CONTRIBUTION_AMOUNT, MULTISPORT_MONTHLY_COST, ICO_MONTHLY_EXPENSES,
+  DEMO_BENEFIT_SELECTION, DEMO_SPORT_REQUESTS, SPORT_CONTRIBUTION_AMOUNT, ICO_MONTHLY_EXPENSES,
   DEMO_EXPENSE_REQUESTS, EXPENSE_CATEGORIES, INVOICE_STATUS_LABELS, DEMO_TEAM_LEAVES, DEMO_TEAM, PERSONA_EMAIL_BY_ID,
   type BenefitType, type ExpenseRequest, type SalaryInfo as MockSalaryInfo, type SportBenefitRequest, type InvoicePaymentStatus,
 } from '@/lib/mock-data'
@@ -95,7 +95,6 @@ function IcoMonthRow({ p, benefitType, sportRequests, expenseRequests, employeeI
   const monthExpenses = expenseRequests.filter(e => e.status === 'APPROVED' && e.month === p.month && e.year === p.year)
   const sportAmount =
     benefitType === 'SPORT_CONTRIBUTION' && monthSportApproved ? SPORT_CONTRIBUTION_AMOUNT :
-    benefitType === 'MULTISPORT' ? -(MULTISPORT_MONTHLY_COST - SPORT_CONTRIBUTION_AMOUNT) :
     0
   // faktura od 4Bros (Fakturoid) za tento měsíc — částky podle toho, co má HR vyplněné v Admin → Uživatelé
   const officeInvoice = useOfficeInvoices(personId).find(i => i.month === p.month && i.year === p.year)
@@ -105,7 +104,7 @@ function IcoMonthRow({ p, benefitType, sportRequests, expenseRequests, employeeI
   const refreshAmount = officeInvoice ? lineOf('erstven') ?? 0 : icoExpenses.find((e) => e.label.includes('erstven'))?.amount ?? 0
   const officeInvoiceTotal = officeAmount + refreshAmount
   const otherItems = [
-    ...(sportAmount !== 0 ? [{ label: sportAmount > 0 ? 'Příspěvek na sport' : 'Multisport — doplatek', amount: sportAmount }] : []),
+    ...(sportAmount !== 0 ? [{ label: 'Příspěvek na sport', amount: sportAmount }] : []),
     ...monthExpenses.map((e) => ({ label: e.title, amount: signedAmount(e) })),
   ]
   const otherTotal = otherItems.reduce((s, i) => s + i.amount, 0)
@@ -436,7 +435,6 @@ export function PayslipsClient({
   const [expTitle, setExpTitle] = useState('')
   const [expAmount, setExpAmount] = useState('')
   const [expCategory, setExpCategory] = useState('SPORT')
-  const [expSign, setExpSign] = useState<'PLUS' | 'MINUS'>('PLUS')
   const [expMonth, setExpMonth] = useState(() => new Date().getMonth() + 1)
   const [expYear, setExpYear] = useState(() => new Date().getFullYear())
   const [expSectionOpen, setExpSectionOpen] = useState(false)
@@ -502,7 +500,7 @@ export function PayslipsClient({
   const myDocsThisMonth = myDocs.filter((d) => d.month === now.getMonth() + 1 && d.year === now.getFullYear())
 
   const resetExpenseForm = () => {
-    setExpTitle(''); setExpAmount(''); setExpCategory('SPORT'); setExpSign('PLUS')
+    setExpTitle(''); setExpAmount(''); setExpCategory('SPORT')
     setExpMonth(new Date().getMonth() + 1); setExpYear(new Date().getFullYear())
     setAddingExpense(false); setEditingExpenseId(null)
     if (expFileRef.current) expFileRef.current.value = ''
@@ -513,7 +511,6 @@ export function PayslipsClient({
     setExpTitle(exp.title)
     setExpAmount(String(exp.amount))
     setExpCategory(exp.category)
-    setExpSign(exp.sign)
     setExpMonth(exp.month)
     setExpYear(exp.year)
     setAddingExpense(true)
@@ -540,7 +537,7 @@ export function PayslipsClient({
         ...existing,
         title: expTitle.trim(),
         amount: amt,
-        sign: expSign,
+        sign: 'PLUS',
         category: expCategory,
         month: expMonth,
         year: expYear,
@@ -575,7 +572,7 @@ export function PayslipsClient({
         employeeName: employeeName ?? '',
         title: expTitle.trim(),
         amount: amt,
-        sign: expSign,
+        sign: 'PLUS',
         currency: 'CZK',
         category: expCategory,
         receiptName: file.name,
@@ -741,31 +738,6 @@ export function PayslipsClient({
                 </button>
               ) : (
                 <form onSubmit={submitExpense} className="space-y-3 pt-1">
-                  {expCategory !== 'SPORT' && (
-                    <div>
-                      <label className="block text-xs font-medium text-slate-500 mb-1">Typ položky</label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setExpSign('PLUS')}
-                          className={`px-3 py-2  text-sm font-medium border-2 transition-colors ${
-                            expSign === 'PLUS' ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'
-                          }`}
-                        >
-                          + Chci proplatit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setExpSign('MINUS')}
-                          className={`px-3 py-2  text-sm font-medium border-2 transition-colors ${
-                            expSign === 'MINUS' ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'
-                          }`}
-                        >
-                          − Strhnout z {isICO ? 'faktury' : 'odměny'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
                   <div>
                     <label className="block text-xs font-medium text-slate-500 mb-1">Co to bylo</label>
                     <input
@@ -851,7 +823,6 @@ export function PayslipsClient({
         const sick = !isICO && sickDays > 0 ? computeSickPay(salaryInfo.currentSalary, sickDays) : null
         const benefitAmount =
           benefitType === 'SPORT_CONTRIBUTION' && approvedThisMonth ? SPORT_CONTRIBUTION_AMOUNT :
-          benefitType === 'MULTISPORT' && isICO ? -(MULTISPORT_MONTHLY_COST - SPORT_CONTRIBUTION_AMOUNT) :
           0
         const icoExpensesTotal = isICO ? icoExpenses.reduce((s, e) => s + e.amount, 0) : 0
         const approvedExpensesTotal = approvedExpensesThisMonth.reduce((s, e) => s + signedAmount(e), 0)
@@ -916,18 +887,6 @@ export function PayslipsClient({
                   </span>
                   <span className={`font-medium ${approvedThisMonth ? 'text-navy' : 'text-slate-400'}`}>
                     {approvedThisMonth ? `+${fmt(SPORT_CONTRIBUTION_AMOUNT, 'CZK')}` : '—'}
-                  </span>
-                </div>
-              )}
-
-              {benefitType === 'MULTISPORT' && isICO && (
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-slate-500 flex items-center gap-1.5">
-                    <Dumbbell className="w-3.5 h-3.5 text-navy/60 flex-shrink-0" />
-                    Multisport — doplatek nad příspěvek firmy
-                  </span>
-                  <span className="font-medium text-navy">
-                    −{fmt(MULTISPORT_MONTHLY_COST - SPORT_CONTRIBUTION_AMOUNT, 'CZK')}
                   </span>
                 </div>
               )}

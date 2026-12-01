@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Dumbbell, CheckCircle2, Clock, XCircle, Upload, HeartPulse, ChevronDown } from 'lucide-react'
 import {
-  DEMO_BENEFIT_SELECTION, DEMO_SPORT_REQUESTS, SPORT_CONTRIBUTION_AMOUNT, MULTISPORT_MONTHLY_COST,
+  DEMO_BENEFIT_SELECTION, DEMO_SPORT_REQUESTS, SPORT_CONTRIBUTION_AMOUNT,
   type SportBenefitRequest,
 } from '@/lib/mock-data'
 import { loadBenefitSelections, loadSportRequests, saveSportRequests, BENEFIT_CHANGED_EVENT } from '@/lib/benefit-client'
@@ -33,7 +33,7 @@ function StatusBadge({ status }: { status: 'PENDING' | 'APPROVED' | 'REJECTED' }
 }
 
 export function BenefitsPanel({ employeeId, employeeName, employmentType }: { employeeId: string; employeeName: string; employmentType?: string | null }) {
-  const [benefitType, setBenefitType] = useState<'MULTISPORT' | 'SPORT_CONTRIBUTION' | null>(null)
+  const [benefitType, setBenefitType] = useState<'SPORT_CONTRIBUTION' | null>(null)
   const [sportRequests, setSportRequests] = useState<SportBenefitRequest[]>([])
   const [sportHistoryOpen, setSportHistoryOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -87,7 +87,7 @@ export function BenefitsPanel({ employeeId, employeeName, employmentType }: { em
   return (
     <div className="space-y-5">
 
-      {/* Sportovní benefit — Multisport karta, nebo příspěvek na sport */}
+      {/* Sportovní benefit — příspěvek na sport */}
       {benefitType === null && (
         <div className="bg-white border border-[rgba(13,33,79,0.14)] p-6">
           <div className="flex items-center gap-3">
@@ -95,39 +95,10 @@ export function BenefitsPanel({ employeeId, employeeName, employmentType }: { em
               <Dumbbell className="w-5 h-5 text-slate-400" />
             </div>
             <div>
-              <h3 className="font-headline font-semibold text-navy">Sportovní benefit</h3>
-              <p className="text-xs text-slate-400 mt-0.5">HR ti zatím nenastavilo Multisport kartu ani příspěvek na sport.</p>
+              <h3 className="font-headline font-semibold text-navy">Příspěvek na sport</h3>
+              <p className="text-xs text-slate-400 mt-0.5">HR ti zatím nenastavilo příspěvek na sport.</p>
             </div>
           </div>
-        </div>
-      )}
-
-      {benefitType === 'MULTISPORT' && (
-        <div className="bg-white border border-[rgba(13,33,79,0.14)] p-6">
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center flex-shrink-0">
-                <Dumbbell className="w-5 h-5 text-green-600" />
-              </div>
-              <div>
-                <h3 className="font-headline font-semibold text-navy">Multisport karta</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Neomezený vstup do sportovišť po celé ČR</p>
-              </div>
-            </div>
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-green-700 bg-green-50 px-3 py-1.5 rounded-full">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              Aktivní
-            </span>
-          </div>
-          {isICO ? (
-            <p className="text-xs text-slate-400 mt-4">
-              Firma přispívá {fmt(SPORT_CONTRIBUTION_AMOUNT)} měsíčně, zbytek ({fmt(MULTISPORT_MONTHLY_COST - SPORT_CONTRIBUTION_AMOUNT)}) se ti odečte z odměny za daný měsíc — najdeš to v záložce <strong>Moje odměna</strong>.
-            </p>
-          ) : (
-            <p className="text-xs text-slate-400 mt-4">
-              Kartu ti vydá HR při nástupu. Cena karty se ti standardně strhává ze mzdy. Ztrátu nebo změnu nahlas na HR.
-            </p>
-          )}
         </div>
       )}
 

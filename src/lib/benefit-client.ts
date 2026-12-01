@@ -9,7 +9,8 @@ export const BENEFIT_CHANGED_EVENT = 'fb-benefit-changed'
 export function loadBenefitSelections(seed: Record<string, BenefitType>): Record<string, BenefitType> {
   try {
     const raw = localStorage.getItem(SELECTION_KEY)
-    if (raw) return { ...seed, ...JSON.parse(raw) }
+    // jediný sportovní benefit je příspěvek na sport — starší uložené volby se převedou na něj
+    if (raw) return Object.fromEntries(Object.entries({ ...seed, ...JSON.parse(raw) }).filter(([, v]) => v).map(([k]) => [k, 'SPORT_CONTRIBUTION' as const]))
     return seed
   } catch {
     return seed

@@ -50,4 +50,4 @@ Seznam věcí, které dnes aplikace jen simuluje nebo kde chybí rozhodnutí. Vy
 | P21 | 16Personalities, onboardingové úkoly, nepoužité komponenty — smazat? | |
 
 ## Nastavení (dnes natvrdo, mají být editovatelná)
-Firma (název, IČO, adresa, logo, místo podpisu), termíny faktur a výplat, příspěvek na sport, cena MultiSport, vzdělávací budget, výchozí nájem a občerstvení OSVČ, roční tabulka pro výpočet nemoci, koeficient odvodů, odkaz na BOZP školení, číselníky (týmy a barvy, typy spolupráce, seniority, typy a stavy majetku, kategorie dokladů, typy absencí, pojišťovny, témata schránky), okna pro narozeniny / výročí / nováčky, pravidla v `RULES` (BOZP 12 měsíců / 30 dní, konec smlouvy 90 dní).
+Firma (název, IČO, adresa, logo, místo podpisu), termíny faktur a výplat, příspěvek na sport, vzdělávací budget, výchozí nájem a občerstvení OSVČ, roční tabulka pro výpočet nemoci, koeficient odvodů, odkaz na BOZP školení, číselníky (týmy a barvy, typy spolupráce, seniority, typy a stavy majetku, kategorie dokladů, typy absencí, pojišťovny, témata schránky), okna pro narozeniny / výročí / nováčky, pravidla v `RULES` (BOZP 12 měsíců / 30 dní, konec smlouvy 90 dní).

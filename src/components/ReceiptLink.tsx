@@ -8,7 +8,7 @@ export function ReceiptLink({ requestId, fileName }: { requestId: string; fileNa
   const files = useReceiptFiles()
   const f = files[requestId]
   if (!f) {
-    return <span title="Soubor se v demu u starších dokladů neukládal">{fileName}</span>
+    return fileName === 'zadala HR' ? <span>zadala HR · bez souboru</span> : <span title="Soubor se v demu u starších dokladů neukládal">{fileName}</span>
   }
   return (
     <span className="inline-flex items-center gap-2">

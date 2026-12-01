@@ -23,7 +23,7 @@ export default async function BenefityPage() {
     >
       <div className="w-full space-y-6">
         <p className="text-sm text-slate-500">
-          Nastav každému člověku Multisport kartu, nebo příspěvek na sport (600 Kč měsíčně proti dokladu).
+          Nastav lidem příspěvek na sport (600 Kč měsíčně proti dokladu).
           Žádosti o příspěvek schvaluješ tady — po schválení se částka přičte k odměně za daný měsíc.
         </p>
         <BenefitAdmin employees={employees} seedRequests={DEMO_SPORT_REQUESTS} />
