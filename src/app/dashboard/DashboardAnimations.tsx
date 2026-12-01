@@ -166,33 +166,39 @@ export function HoverCheck() {
   )
 }
 
-/** 4 · Oslava „Jsi s námi“ — schod za každý rok (nejvyšší zlatý), na vrchol doskočí violet čtvereček a vybuchnou konfety. Kliknutím znovu. */
+/** 4 · „Jsi s námi“ — časová osa po letech od nástupu: linka se vykreslí, body naskočí, letošní zlatý bod pulzuje. */
 export function TenureCelebration({ tenure }: { tenure: string }) {
-  const [run, setRun] = useState(0)
-  const [main, rest] = tenure.split(' a ')
-  const years = /rok|let/.test(main) ? parseInt(main, 10) || 0 : 0
-  const steps = Math.min(Math.max(years, 1), 8)
-  const W = 22, GAP = 6, H0 = 14, DH = 12
-  const width = steps * W + (steps - 1) * GAP
-  const top = H0 + (steps - 1) * DH
-  const delay = (i: number) => `${0.15 + i * 0.12}s`
-  const land = 0.15 + steps * 0.12 + 0.15
-  const confetti = [['#F0E100', -34, -30, 40], ['#834DFB', 30, -38, -30], ['#4de791', -18, -48, 70], ['#FFFFFF', 22, -20, -60], ['#F0E100', 40, -10, 20], ['#834DFB', -40, -8, -45]] as const
+  const years = Number(/(\d+)\s+(rok|roky|let)\b/.exec(tenure)?.[1] ?? 0)
+  const months = Number(/(\d+)\s+měs/.exec(tenure)?.[1] ?? 0)
+  const now = new Date().getFullYear()
+  const shown = Math.min(years, 7)
+  const pts = Array.from({ length: shown + 1 }, (_, i) => now - shown + i)
+  const left = 12 - months
   return (
-    <button type="button" onClick={() => setRun(r => r + 1)} className="dash-anim group flex flex-col items-end text-right focus:outline-none" aria-label="Přehrát oslavu" title="Díky, že jsi s námi">
-      <span className="kicker text-gold text-[11px] mb-1.5">Jsi s námi</span>
-      <span key={`t${run}`} className="font-headline text-[34px] sm:text-[38px] leading-[1.05] text-white" style={{ fontWeight: 600, animation: 'dash-pop .5s ease-out both' }}>{main}</span>
-      {rest && <span className="text-white/65 text-[15px] mt-1">a {rest}</span>}
-      <span key={run} className="relative block mt-4" style={{ width, height: top + 14 }} aria-hidden="true">
-        {Array.from({ length: steps }, (_, i) => (
-          <span key={i} className={`absolute bottom-0 ${i === steps - 1 ? 'bg-gold' : 'bg-white/20'}`}
-            style={{ left: i * (W + GAP), width: W, height: H0 + i * DH, transformOrigin: 'bottom', animation: `dash-grow .4s cubic-bezier(.16,1,.3,1) ${delay(i)} backwards` }} />
-        ))}
-        <span className="absolute bg-violet" style={{ width: 12, height: 12, left: width - W + 5, bottom: top, animation: `dash-pop .45s cubic-bezier(.16,1,.3,1) ${land}s backwards` }} />
-        {confetti.map(([c, dx, dy, rot], i) => (
-          <span key={i} className="absolute" style={{ width: 6, height: 6, background: c, left: width - W / 2 - 3, bottom: top + 4, opacity: 0, ['--dx' as string]: `${dx}px`, ['--dy' as string]: `${dy}px`, ['--rot' as string]: `${rot}deg`, animation: `dash-burst .9s ease-out ${land + 0.1 + i * 0.03}s forwards` } as CSSProperties} />
-        ))}
-      </span>
-    </button>
+    <div className="dash-anim text-right">
+      <p className="kicker text-gold text-[11px] mb-1">Jsi s námi</p>
+      <p className="font-headline text-[20px] leading-tight text-white" style={{ fontWeight: 600 }}>{tenure}</p>
+      {pts.length > 1 && (
+        <div className="relative mt-4 ml-auto" style={{ width: Math.max(120, pts.length * 44) }} aria-hidden="true">
+          <span className="absolute left-0 right-0 top-[5px] h-[2px] bg-white/20" />
+          <span className="absolute left-0 right-0 top-[5px] h-[2px] bg-gold" style={{ transformOrigin: 'left', animation: 'dash-drawx 1.2s ease-out .2s backwards' }} />
+          <div className="relative flex justify-between">
+            {pts.map((y, i) => {
+              const last = i === pts.length - 1
+              return (
+                <span key={y} className="flex flex-col items-center" style={{ animation: `dash-pop .35s ease-out ${0.2 + i * 0.25}s backwards` }}>
+                  <span className="relative block w-3 h-3">
+                    {last && <span className="absolute inset-0 bg-gold" style={{ animation: 'dash-ping 1.6s ease-out 1.6s infinite' }} />}
+                    <span className={`absolute inset-0 ${last ? 'bg-gold' : i === 0 && years <= 7 ? 'bg-violet' : 'bg-white'}`} />
+                  </span>
+                  <span className={`text-[10px] mt-1 ${last ? 'text-gold font-bold' : 'text-white/50'}`}>{y}</span>
+                </span>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      {years > 0 && months > 0 && <p className="text-[11px] text-white/45 mt-1">za {left} {left === 1 ? 'měsíc' : left < 5 ? 'měsíce' : 'měsíců'} slavíš {years + 1}. výročí</p>}
+    </div>
   )
 }

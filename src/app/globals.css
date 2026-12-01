@@ -277,6 +277,7 @@
 /* Dashboard — animace (DashboardAnimations.tsx) */
 @keyframes dash-tear { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(46px) translateX(18px) rotate(28deg); opacity: 0; } }
 @keyframes dash-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes dash-drawx { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes dash-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes dash-hop {
   0% { transform: translate(3px, -10px); opacity: 0; }
