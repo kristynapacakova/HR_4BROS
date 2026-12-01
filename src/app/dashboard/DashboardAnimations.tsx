@@ -169,11 +169,9 @@ export function HoverCheck() {
 /** 4 · „Jsi s námi“ — časová osa po letech od nástupu: linka se vykreslí, body naskočí, letošní zlatý bod pulzuje. */
 export function TenureCelebration({ tenure }: { tenure: string }) {
   const years = Number(/(\d+)\s+(rok|roky|let)\b/.exec(tenure)?.[1] ?? 0)
-  const months = Number(/(\d+)\s+měs/.exec(tenure)?.[1] ?? 0)
   const now = new Date().getFullYear()
   const shown = Math.min(years, 7)
   const pts = Array.from({ length: shown + 1 }, (_, i) => now - shown + i)
-  const left = 12 - months
   return (
     <div className="dash-anim text-right">
       <p className="kicker text-gold text-[11px] mb-1">Jsi s námi</p>
@@ -198,7 +196,6 @@ export function TenureCelebration({ tenure }: { tenure: string }) {
           </div>
         </div>
       )}
-      {years > 0 && months > 0 && <p className="text-[11px] text-white/45 mt-1">za {left} {left === 1 ? 'měsíc' : left < 5 ? 'měsíce' : 'měsíců'} slavíš {years + 1}. výročí</p>}
     </div>
   )
 }
