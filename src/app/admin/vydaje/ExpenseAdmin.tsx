@@ -6,7 +6,8 @@ import { CheckCircle2, XCircle, Clock, FileText, Pencil, Trash2, Plus } from 'lu
 import { DEMO_TEAM, DEDUCTION_CATEGORIES, EXPENSE_CATEGORIES, PERSONA_EMAIL_BY_ID, type ExpenseRequest } from '@/lib/mock-data'
 import { saveReceiptFile } from '@/lib/receipt-file-client'
 import { useIsActive } from '@/lib/user-status-client'
-import { termAt, sickDeductionFor } from '@/lib/pay-client'
+import { termAt } from '@/lib/pay-client'
+import { SickCalculator, SickRulesSettings } from '@/components/SickCalculator'
 import { loadExpenseRequests, saveExpenseRequests, EXPENSE_CHANGED_EVENT } from '@/lib/expense-client'
 import { pushNotification } from '@/lib/notifications-client'
 
@@ -21,7 +22,7 @@ const dm = (iso: string) => { const [, m, d] = iso.split('-').map(Number); retur
 const sickTitleOf = (from: string, to: string) => `Neschopenka ${dm(from)}–${dm(to)} ${to.slice(0, 4)}`
 const sickDays = (from: string, to: string) => Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86400000) + 1
 /** částka u dokladu; neschopenka bez náhrady = jen evidence */
-const amountLabel = (r: ExpenseRequest) => (r.sign === 'MINUS' ? `−${fmt(r.amount)}` : r.amount > 0 ? `+${fmt(r.amount)}` : r.category === 'NESCHOPENKA' ? 'náhrada —' : fmt(0))
+const amountLabel = (r: ExpenseRequest) => (r.category === 'NESCHOPENKA' && !r.amount ? 'spočítej srážku ✎' : r.sign === 'MINUS' ? `−${fmt(r.amount)}` : r.amount > 0 ? `+${fmt(r.amount)}` : r.category === 'NESCHOPENKA' ? 'spočítej srážku ✎' : fmt(0))
 
 function EditForm({ req, onSave, onCancel }: {
   req: ExpenseRequest
@@ -95,10 +96,6 @@ function EditForm({ req, onSave, onCancel }: {
           />
         </div>
       </div>
-      {isSick && (() => { const c = sickDeductionFor(req.employeeId, sickFrom, sickTo); return c ? (
-        <p className="text-xs text-navy/70">Podle Pravidel: {c.days} dní · náhrada {fmt(c.compensation)} · srážka <b>−{fmt(c.deduction)}</b>{' '}
-          <button type="button" onClick={() => setAmount(String(c.deduction))} className="font-semibold text-violet hover:underline">použít</button></p>
-      ) : null })()}
       {isSick && (
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-xs font-medium text-slate-500">Neschopenka od
@@ -109,6 +106,7 @@ function EditForm({ req, onSave, onCancel }: {
           </label>
         </div>
       )}
+      {isSick && <SickCalculator personId={req.employeeId} from={sickFrom} to={sickTo} onUse={(a) => setAmount(String(a))} />}
       <div className="flex items-center gap-2">
         <button
           onClick={() => onSave({
@@ -161,7 +159,6 @@ function AddForExpense({ requests, onDone }: { requests: ExpenseRequest[]; onDon
     if (!personId || !datesOk || !isMinus) return null
     const t = termAt(personId, Number(sickFrom.slice(0, 4)), Number(sickFrom.slice(5, 7)))
     if (!t) return null
-    if (category === 'SRAZKA_NEMOC') return sickDeductionFor(personId, sickFrom, sickTo)?.deduction ?? null
     if (category === 'SRAZKA_VOLNO') return Math.round(workDays(sickFrom, sickTo) * t.hourly * (t.hours / 21))
     return null
   })()
@@ -243,6 +240,7 @@ function AddForExpense({ requests, onDone }: { requests: ExpenseRequest[]; onDon
           <input ref={fileRef} type="file" accept="image/*,.pdf" className="block w-full text-xs mt-2" />
         </label>
       </div>
+      {category === 'SRAZKA_NEMOC' && personId && <SickCalculator personId={personId} from={sickFrom} to={sickTo} onUse={(a) => setAmount(String(a))} />}
       <div className="flex items-center gap-3">
         <p className="text-[11px] text-navy/50 flex-1">
           {isMinus ? 'Srážka se odečte z odměny (−) za zvolený měsíc. Zadává ji jen HR; člověk ji uvidí v Moje odměna a dostane upozornění.' : 'Položka je rovnou schválená a přičte se k odměně (+). Člověk ji uvidí v Moje odměna a dostane upozornění.'}
@@ -302,6 +300,7 @@ export function ExpenseAdmin({ seedRequests }: { seedRequests: ExpenseRequest[] 
 
   return (
     <div className="space-y-6">
+      <SickRulesSettings />
       {adding ? <AddForExpense requests={requests} onDone={() => setAdding(false)} /> : (
         <div className="flex justify-end">
           <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 bg-gold text-navy px-3 py-2 text-[12px] font-bold uppercase tracking-[0.06em] hover:bg-navy hover:text-white transition-colors">

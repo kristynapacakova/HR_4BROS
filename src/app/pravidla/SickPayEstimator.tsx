@@ -2,9 +2,8 @@
 
 import { useState } from 'react'
 import { Stethoscope, ChevronDown, ExternalLink } from 'lucide-react'
-import { computeSickPayGeneric } from '@/app/profile/panels/SickPayCard'
+import { useSickRules, computeSick } from '@/lib/sick-rules-client'
 
-const YEAR = 2026
 
 function fmt(n: number) {
   return new Intl.NumberFormat('cs-CZ', { style: 'currency', currency: 'CZK', maximumFractionDigits: 0 }).format(n)
@@ -29,7 +28,16 @@ export function SickPayEstimator() {
     ? (monthlyHours > 0 ? monthlySalary / monthlyHours : 0)
     : hourlyRate
 
-  const r = computeSickPayGeneric(avgHourly, hoursPerDay, sickDays)
+  // roční pravidla nastavuje HR (Přehled odměn → Doklady a srážky → Pravidla výpočtu nemoci)
+  const YEAR = new Date().getFullYear()
+  const rules = useSickRules().rulesFor(YEAR)
+  const employerDays = Math.min(sickDays, rules.employerDays)
+  const base = computeSick(avgHourly, hoursPerDay, employerDays, rules)
+  const r = {
+    ...base, avgHourly, employerDays, csszDays: Math.max(sickDays - rules.employerDays, 0),
+    compensationDay: base.compensationHourly * hoursPerDay, normalDay: avgHourly * hoursPerDay,
+  }
+  const pct = (x: number) => Math.round(x * 100)
 
   return (
     <div className="bg-white border border-[rgba(13,33,79,0.14)] p-6">
@@ -117,7 +125,7 @@ export function SickPayEstimator() {
           <p className="text-lg font-headline font-bold text-slate-400">{fmt(r.normalDay)}</p>
         </div>
         <div>
-          <p className="text-xs text-slate-400">Srážka ze mzdy ({r.employerDays} dní)</p>
+          <p className="text-xs text-slate-400">Srážka z odměny ({r.employerDays} dní)</p>
           <p className="text-lg font-headline font-bold text-red-500">−{fmt(r.deduction)}</p>
         </div>
       </div>
@@ -134,11 +142,11 @@ export function SickPayEstimator() {
         <div className="mt-3 bg-[#f3f0fd] p-4 space-y-1.5 text-sm">
           {[
             ['Průměrný hodinový výdělek', fmt(r.avgHourly) + '/h'],
-            [`Po redukci (90/60/30 % dle hranic ${YEAR})`, fmt(r.reduced) + '/h'],
-            ['Náhrada mzdy (60 % redukovaného)', fmt(r.compensationHourly) + '/h'],
+            [`Po redukci (${rules.bands.map(b => pct(b.rate)).join('/')} % dle hranic ${YEAR})`, fmt(r.reduced) + '/h'],
+            [`Náhrada (${pct(rules.compensationRate)} % redukovaného)`, fmt(r.compensationHourly) + '/h'],
             [`Náhrada za den (${hoursPerDay.toFixed(1)} h)`, fmt(r.compensationDay)],
-            [`Dny hrazené zaměstnavatelem (1.–14. den)`, `${r.employerDays} dní → ${fmt(r.compensationTotal)}`],
-            ...(r.csszDays > 0 ? [[`Od 15. dne platí ČSSZ (nemocenské)`, `${r.csszDays} dní`]] : []),
+            [`Dny hrazené firmou (1.–${rules.employerDays}. den)`, `${r.employerDays} dní → ${fmt(r.compensationTotal)}`],
+            ...(r.csszDays > 0 ? [[`Od ${rules.employerDays + 1}. dne platí ČSSZ (nemocenské)`, `${r.csszDays} dní`]] : []),
           ].map(([label, value]) => (
             <div key={label as string} className="flex items-center justify-between gap-4">
               <span className="text-slate-500">{label}</span>
