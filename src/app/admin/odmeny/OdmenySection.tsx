@@ -10,6 +10,7 @@ import { ExpenseAdmin } from '../vydaje/ExpenseAdmin'
 import { PayScheduleSettings } from './PayScheduleSettings'
 import { PayslipUploadAdmin } from './PayslipUploadAdmin'
 import { OfficeInvoicesAdmin } from './OfficeInvoicesAdmin'
+import { TeamBudgetsAdmin } from '@/components/TeamBudget'
 import type { IcoInvoiceRecord, ExpenseRequest } from '@/lib/mock-data'
 
 const SUB_TABS = [
@@ -18,6 +19,7 @@ const SUB_TABS = [
   { id: 'faktury', label: 'Přehled faktur OSVČ', icon: IconContract },
   { id: 'kancelar', label: 'Faktury za kancelář', icon: IconReceipt },
   { id: 'doklady', label: 'Doklady k proplacení', icon: IconReceipt },
+  { id: 'budgety', label: 'Budgety týmů', icon: IconBanknote },
 ] as const
 type SubTabId = typeof SUB_TABS[number]['id']
 
@@ -65,6 +67,8 @@ export function OdmenySection({
       {sub === 'pasky' && <PayslipUploadAdmin />}
 
       {sub === 'kancelar' && <OfficeInvoicesAdmin />}
+
+      {sub === 'budgety' && <TeamBudgetsAdmin />}
 
       {sub === 'faktury' && (
         <div className="space-y-4">

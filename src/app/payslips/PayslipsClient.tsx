@@ -7,13 +7,14 @@ import { Banknote, ChevronDown, TrendingUp, Clock, Download, Dumbbell, Receipt, 
 import {
   DEMO_BENEFIT_SELECTION, DEMO_SPORT_REQUESTS, SPORT_CONTRIBUTION_AMOUNT, ICO_MONTHLY_EXPENSES,
   DEMO_EXPENSE_REQUESTS, EXPENSE_CATEGORIES, INVOICE_STATUS_LABELS, DEMO_TEAM, PERSONA_EMAIL_BY_ID,
-  type BenefitType, type ExpenseRequest, type SalaryInfo as MockSalaryInfo, type SportBenefitRequest, type InvoicePaymentStatus,
+  type BenefitType, type ExpenseRequest, type TeamAdjustmentRequest, DEMO_TEAM_ADJUSTMENTS, type SalaryInfo as MockSalaryInfo, type SportBenefitRequest, type InvoicePaymentStatus,
 } from '@/lib/mock-data'
 import { loadBenefitSelections, loadSportRequests, saveSportRequests, BENEFIT_CHANGED_EVENT } from '@/lib/benefit-client'
 import { loadExpenseRequests, saveExpenseRequests, EXPENSE_CHANGED_EVENT } from '@/lib/expense-client'
 import { loadInvoiceStatuses, invoiceStatusKey, INVOICE_STATUS_CHANGED_EVENT } from '@/lib/invoice-status-client'
 import { saveReceiptFile } from '@/lib/receipt-file-client'
-import { usePayTerms } from '@/lib/pay-client'
+import { usePayTerms, teamIdOf } from '@/lib/pay-client'
+import { loadTeamAdjustments, TEAM_ADJUSTMENT_CHANGED_EVENT } from '@/lib/team-adjustment-client'
 import { ReceiptLink } from '@/components/ReceiptLink'
 import { loadPayslipFiles, openPayslipFile, payslipKey, PAYSLIP_FILES_CHANGED_EVENT, type PayslipFile } from '@/lib/payslip-file-client'
 
@@ -411,6 +412,7 @@ export function PayslipsClient({
   const [allSportRequests, setAllSportRequests] = useState<SportBenefitRequest[]>([])
   const [invoiceStatuses, setInvoiceStatuses] = useState<Record<string, InvoicePaymentStatus>>({})
   const [expenseRequests, setExpenseRequests] = useState<ExpenseRequest[]>([])
+  const [adjustments, setAdjustments] = useState<TeamAdjustmentRequest[]>([])
   const [addingExpense, setAddingExpense] = useState(false)
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null)
   const [expTitle, setExpTitle] = useState('')
@@ -440,6 +442,7 @@ export function PayslipsClient({
       setInvoiceStatuses(loadInvoiceStatuses())
       const allExpenses = loadExpenseRequests(DEMO_EXPENSE_REQUESTS)
       setExpenseRequests(allExpenses)
+      setAdjustments(loadTeamAdjustments(DEMO_TEAM_ADJUSTMENTS))
       setExpSectionTouched((touched) => {
         if (touched) return touched
         const hasThisMonth = allExpenses.some((r) =>
@@ -452,11 +455,13 @@ export function PayslipsClient({
     refresh()
     window.addEventListener(BENEFIT_CHANGED_EVENT, refresh)
     window.addEventListener(EXPENSE_CHANGED_EVENT, refresh)
+    window.addEventListener(TEAM_ADJUSTMENT_CHANGED_EVENT, refresh)
     window.addEventListener(INVOICE_STATUS_CHANGED_EVENT, refresh)
     window.addEventListener('storage', refresh)
     return () => {
       window.removeEventListener(BENEFIT_CHANGED_EVENT, refresh)
       window.removeEventListener(EXPENSE_CHANGED_EVENT, refresh)
+      window.removeEventListener(TEAM_ADJUSTMENT_CHANGED_EVENT, refresh)
       window.removeEventListener(INVOICE_STATUS_CHANGED_EVENT, refresh)
       window.removeEventListener('storage', refresh)
     }
@@ -467,7 +472,12 @@ export function PayslipsClient({
   const myExpenses = expenseRequests
     .filter(r => r.employeeId === employeeId)
     .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
-  const myExpensesThisMonth = myExpenses.filter(r => r.month === now.getMonth() + 1 && r.year === now.getFullYear())
+  // schválené bonusy / úpravy od team leadera (i z budgetu týmu) — přičtou se k odměně za daný měsíc
+  const myBonuses: ExpenseRequest[] = adjustments
+    .filter(a => a.status === 'APPROVED' && personId && teamIdOf(a.employeeId) === personId)
+    .map(a => ({ id: `adj-${a.id}`, employeeId: employeeId ?? '', employeeName: a.employeeName, title: `${a.budgetYear ? 'Bonus' : 'Úprava od TL'}: ${a.title}`, amount: a.amount, sign: a.sign, currency: 'CZK', category: 'BONUS', receiptName: '', month: a.month, year: a.year, status: 'APPROVED' as const, requestedAt: a.requestedAt }))
+  const myPayItems = [...myExpenses, ...myBonuses]
+  const myExpensesThisMonth = myPayItems.filter(r => r.month === now.getMonth() + 1 && r.year === now.getFullYear())
   const approvedExpensesThisMonth = myExpensesThisMonth.filter(r => r.status === 'APPROVED' && r.amount > 0)
 
   // Sjednocený seznam dokladů (obecné výdaje + doklady na sport) — vidět hned po odeslání, se stavem.
@@ -936,7 +946,7 @@ export function PayslipsClient({
               payslips={byYear[selectedYear]}
               benefitType={benefitType}
               sportRequests={sportRequests}
-              expenseRequests={myExpenses}
+              expenseRequests={myPayItems}
               employeeId={employeeId}
               invoiceStatuses={invoiceStatuses}
               icoExpenses={icoExpenses}
@@ -948,7 +958,7 @@ export function PayslipsClient({
               payslips={byYear[selectedYear]}
               benefitType={benefitType}
               sportRequests={sportRequests}
-              expenseRequests={myExpenses}
+              expenseRequests={myPayItems}
               employeeName={employeeName}
               monthlySalary={salaryInfo.currentSalary}
               personId={personId}

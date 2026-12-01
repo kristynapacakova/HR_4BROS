@@ -620,6 +620,8 @@ export interface TeamAdjustmentRequest {
   year: number
   status: 'PENDING' | 'APPROVED' | 'REJECTED'
   requestedAt: string
+  /** bonus z ročního budgetu týmu (rok budgetu) — viz src/lib/team-budget-client.ts */
+  budgetYear?: number
 }
 
 export const DEMO_TEAM_ADJUSTMENTS: TeamAdjustmentRequest[] = []

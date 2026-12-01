@@ -248,7 +248,8 @@ export function InvoiceOverview({ employees, invoices, canPropose, proposerId, p
     }
   }
 
-  const pendingAdjustments = adjustments.filter((a) => a.status === 'PENDING')
+  // bonusy z budgetu týmu se schvalují v Přehled odměn → Budgety týmů
+  const pendingAdjustments = adjustments.filter((a) => a.status === 'PENDING' && !a.budgetYear)
   const pendingRateChanges = salaryChanges.filter((c) => c.status === 'PENDING')
 
   const activeInMonth = useActiveInMonth()

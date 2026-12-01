@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { AppShell } from '@/components/layout/AppShell'
 import { DEMO_TEAM, DEMO_USER_ICO, DEMO_ICO_INVOICES, demoTeamIdFor } from '@/lib/mock-data'
 import { TeamFakturaceClient } from './TeamFakturaceClient'
+import { TeamBudgetPanel } from '@/components/TeamBudget'
 
 export default async function TymFakturacePage() {
   const session = await auth()
@@ -22,13 +23,14 @@ export default async function TymFakturacePage() {
 
   return (
     <AppShell
-      title="Fakturace týmu"
+      title="Můj tým"
       isAdmin={false}
       isTL={true}
       userName={session.user.name}
       userEmail={session.user.email}
     >
       <div className="w-full space-y-6">
+        <TeamBudgetPanel teamLeadId={myTeamId ?? ''} teamLeadName={session.user.name ?? 'Team lead'} teamLeadEmail={session.user.email ?? ''} />
         <p className="text-sm text-slate-500">
           Přehled faktur OSVČ spolupracovníků, které ti HR přiřadilo do týmu. Faktura za nájem kancelářského místa
           a občerstvení se časem bude tahat automaticky z Fakturoidu — zatím stav plateb nastavuje HR ručně.
