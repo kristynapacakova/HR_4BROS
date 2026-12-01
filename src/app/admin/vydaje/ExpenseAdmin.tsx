@@ -6,8 +6,7 @@ import { CheckCircle2, XCircle, Clock, FileText, Pencil, Trash2, Plus } from 'lu
 import { DEMO_TEAM, DEDUCTION_CATEGORIES, EXPENSE_CATEGORIES, PERSONA_EMAIL_BY_ID, type ExpenseRequest } from '@/lib/mock-data'
 import { saveReceiptFile } from '@/lib/receipt-file-client'
 import { useIsActive } from '@/lib/user-status-client'
-import { termAt } from '@/lib/pay-client'
-import { computeSickPay } from '@/app/profile/panels/SickPayCard'
+import { termAt, sickDeductionFor } from '@/lib/pay-client'
 import { loadExpenseRequests, saveExpenseRequests, EXPENSE_CHANGED_EVENT } from '@/lib/expense-client'
 import { pushNotification } from '@/lib/notifications-client'
 
@@ -65,7 +64,7 @@ function EditForm({ req, onSave, onCancel }: {
       </div>
       <div className="grid grid-cols-3 gap-3">
         <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">{isSick ? 'Náhrada (Kč, 0 = jen evidence)' : 'Částka (Kč)'}</label>
+          <label className="block text-xs font-medium text-slate-500 mb-1">{isSick ? 'Srážka za nemoc (Kč)' : 'Částka (Kč)'}</label>
           <input
             type="number"
             min={isSick ? 0 : 1}
@@ -96,6 +95,10 @@ function EditForm({ req, onSave, onCancel }: {
           />
         </div>
       </div>
+      {isSick && (() => { const c = sickDeductionFor(req.employeeId, sickFrom, sickTo); return c ? (
+        <p className="text-xs text-navy/70">Podle Pravidel: {c.days} dní · náhrada {fmt(c.compensation)} · srážka <b>−{fmt(c.deduction)}</b>{' '}
+          <button type="button" onClick={() => setAmount(String(c.deduction))} className="font-semibold text-violet hover:underline">použít</button></p>
+      ) : null })()}
       {isSick && (
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-xs font-medium text-slate-500">Neschopenka od
@@ -110,7 +113,7 @@ function EditForm({ req, onSave, onCancel }: {
         <button
           onClick={() => onSave({
             title: isSick && sickFrom && sickTo ? sickTitleOf(sickFrom, sickTo) : title.trim(),
-            amount: amount === '' ? req.amount : Math.max(0, Number(amount)), sign: req.sign, category, month, year,
+            amount: amount === '' ? req.amount : Math.max(0, Number(amount)), sign: isSick ? 'MINUS' : req.sign, category, month, year,
             ...(isSick ? { sickFrom, sickTo } : {}),
           })}
           className="px-4 py-2 bg-gold hover:bg-gold-dark hover:text-white text-navy font-bold uppercase tracking-wide text-sm font-medium rounded-full transition-colors"
@@ -158,10 +161,7 @@ function AddForExpense({ requests, onDone }: { requests: ExpenseRequest[]; onDon
     if (!personId || !datesOk || !isMinus) return null
     const t = termAt(personId, Number(sickFrom.slice(0, 4)), Number(sickFrom.slice(5, 7)))
     if (!t) return null
-    if (category === 'SRAZKA_NEMOC') {
-      const days = Math.round((new Date(sickTo).getTime() - new Date(sickFrom).getTime()) / 86400000) + 1
-      return Math.round(computeSickPay(t.monthly, days).deduction)
-    }
+    if (category === 'SRAZKA_NEMOC') return sickDeductionFor(personId, sickFrom, sickTo)?.deduction ?? null
     if (category === 'SRAZKA_VOLNO') return Math.round(workDays(sickFrom, sickTo) * t.hourly * (t.hours / 21))
     return null
   })()
@@ -208,7 +208,7 @@ function AddForExpense({ requests, onDone }: { requests: ExpenseRequest[]; onDon
         </label>
         <label className="text-xs text-navy/60">{isMinus ? 'Za co' : 'Kategorie'}
           <select className={`${inp} mt-1`} value={category} onChange={e => setCategory(e.target.value)}>
-            {(isMinus ? DEDUCTION_CATEGORIES : EXPENSE_CATEGORIES.filter(c => c.value !== 'SPORT')).map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+            {(isMinus ? DEDUCTION_CATEGORIES : EXPENSE_CATEGORIES.filter(c => c.value !== 'SPORT' && c.value !== 'NESCHOPENKA')).map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
           </select>
         </label>
         {withDates ? (

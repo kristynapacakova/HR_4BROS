@@ -13,7 +13,7 @@ import { loadBenefitSelections, loadSportRequests, saveSportRequests, BENEFIT_CH
 import { loadExpenseRequests, saveExpenseRequests, EXPENSE_CHANGED_EVENT } from '@/lib/expense-client'
 import { loadInvoiceStatuses, invoiceStatusKey, INVOICE_STATUS_CHANGED_EVENT } from '@/lib/invoice-status-client'
 import { saveReceiptFile } from '@/lib/receipt-file-client'
-import { usePayTerms, teamIdOf } from '@/lib/pay-client'
+import { usePayTerms, teamIdOf, sickDeductionFor } from '@/lib/pay-client'
 import { loadTeamAdjustments, TEAM_ADJUSTMENT_CHANGED_EVENT } from '@/lib/team-adjustment-client'
 import { ReceiptLink } from '@/components/ReceiptLink'
 import { loadPayslipFiles, openPayslipFile, payslipKey, PAYSLIP_FILES_CHANGED_EVENT, type PayslipFile } from '@/lib/payslip-file-client'
@@ -421,6 +421,8 @@ export function PayslipsClient({
   const [expSickFrom, setExpSickFrom] = useState('')
   const [expSickTo, setExpSickTo] = useState('')
   const isSick = expCategory === 'NESCHOPENKA'
+  // srážka za nemoc se spočítá sama podle Pravidel z odměny a dnů neschopnosti
+  const sickCalc = isSick && personId ? sickDeductionFor(personId, expSickFrom, expSickTo) : null
   const [expMonth, setExpMonth] = useState(() => new Date().getMonth() + 1)
   const [expYear, setExpYear] = useState(() => new Date().getFullYear())
   const [expSectionOpen, setExpSectionOpen] = useState(false)
@@ -535,9 +537,9 @@ export function PayslipsClient({
       const updated: ExpenseRequest = {
         ...existing,
         title: isSick ? sickTitle : expTitle.trim(),
-        amount: isSick ? (editingExpenseId ? expenseRequests.find(r => r.id === editingExpenseId)?.amount ?? 0 : 0) : amt,
+        amount: isSick ? sickCalc?.deduction ?? 0 : amt,
         ...sickPatch,
-        sign: 'PLUS',
+        sign: isSick ? 'MINUS' : 'PLUS',
         category: expCategory,
         month: expMonth,
         year: expYear,
@@ -571,9 +573,9 @@ export function PayslipsClient({
         employeeId,
         employeeName: employeeName ?? '',
         title: isSick ? sickTitle : expTitle.trim(),
-        amount: isSick ? (editingExpenseId ? expenseRequests.find(r => r.id === editingExpenseId)?.amount ?? 0 : 0) : amt,
+        amount: isSick ? sickCalc?.deduction ?? 0 : amt,
         ...sickPatch,
-        sign: 'PLUS',
+        sign: isSick ? 'MINUS' : 'PLUS',
         currency: 'CZK',
         category: expCategory,
         receiptName: file.name,
@@ -762,7 +764,16 @@ export function PayslipsClient({
                         <input type="date" value={expSickTo} min={expSickFrom} required onChange={(e) => setExpSickTo(e.target.value)}
                           className="w-full px-3 py-2 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-violet focus:border-transparent" />
                       </div>
-                      <p className="col-span-2 text-[11px] text-slate-400">Nahraj potvrzení o pracovní neschopnosti. Náhradu za dny nemoci (podle Pravidel) doplní HR a přičte ji k {isICO ? 'faktuře' : 'odměně'}.</p>
+                      {sickCalc ? (
+                        <div className="col-span-2 bg-alice px-3 py-2.5 text-[12px] text-navy space-y-0.5">
+                          <p className="flex justify-between gap-3"><span>Dny neschopnosti</span><b>{sickCalc.days}</b></p>
+                          <p className="flex justify-between gap-3"><span>Náhrada od firmy (1.–14. den, podle Pravidel)</span><b>{fmt(sickCalc.compensation, 'CZK')}</b></p>
+                          <p className="flex justify-between gap-3 pt-1 border-t border-white"><span>Srážka z {isICO ? 'faktury' : 'odměny'}</span><b>−{fmt(sickCalc.deduction, 'CZK')}</b></p>
+                          {sickCalc.days > 14 && <p className="text-[11px] text-navy/55">Od 15. dne platí nemocenskou ČSSZ.</p>}
+                        </div>
+                      ) : (
+                        <p className="col-span-2 text-[11px] text-slate-400">Vyplň od–do a srážka za nemoc se spočítá sama podle Pravidel. Po schválení HR se odečte v {isICO ? 'faktuře' : 'odměně'} za zvolený měsíc.</p>
+                      )}
                     </div>
                   ) : (<>
                   <div>

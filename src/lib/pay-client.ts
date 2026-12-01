@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { DEMO_TEAM, SALARY_HISTORY, PERSONA_EMAIL_BY_ID, netOf, type PersonRecord } from './mock-data'
+import { computeSickPay } from '@/app/profile/panels/SickPayCard'
 
 /**
  * Odměna člověka — jediný zdroj pro výplaty, faktury OSVČ i přehledy. Nastavuje HR v Admin → Uživatelé.
@@ -125,4 +126,18 @@ export function usePayTerms() {
     return { grossAmount: t.monthly, netAmount: netOf(employmentType, t.monthly) }
   }
   return { all, at, terms: (id: string) => termsOf(id, all), amountsFor }
+}
+
+/**
+ * Srážka za nemoc z neschopenky podle Pravidel (stejný výpočet jako kalkulačka v Pravidlech):
+ * za 1.–14. den se místo odměny platí náhrada (60 % redukovaného průměru), od 15. dne nemocenská ČSSZ.
+ * Srážka = běžná odměna za ty dny − náhrada. Počítá se z odměny platné v měsíci začátku neschopnosti.
+ */
+export function sickDeductionFor(id: string, from: string, to: string): { days: number; deduction: number; compensation: number } | null {
+  if (!from || !to || to < from) return null
+  const t = termAt(id, Number(from.slice(0, 4)), Number(from.slice(5, 7)))
+  if (!t) return null
+  const days = Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86400000) + 1
+  const r = computeSickPay(t.monthly, days)
+  return { days, deduction: Math.round(r.deduction), compensation: Math.round(r.compensationTotal) }
 }
