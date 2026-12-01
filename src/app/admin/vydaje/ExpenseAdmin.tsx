@@ -283,7 +283,7 @@ export function ExpenseAdmin({ seedRequests }: { seedRequests: ExpenseRequest[] 
     if (req && email) {
       pushNotification({
         recipientEmail: email,
-        title: status === 'APPROVED' ? 'Doklad k proplacení schválen' : 'Doklad k proplacení zamítnut',
+        title: status === 'APPROVED' ? 'Doklad schválen' : 'Doklad zamítnut',
         body: `${req.title} — ${fmt(req.amount)}`,
         href: '/payslips',
       })
@@ -312,7 +312,7 @@ export function ExpenseAdmin({ seedRequests }: { seedRequests: ExpenseRequest[] 
       {/* Čekající */}
       <div className="bg-white border border-[rgba(13,33,79,0.14)] overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-3">
-          <h3 className="font-headline font-semibold text-navy">Čekající doklady</h3>
+          <h3 className="font-headline font-semibold text-navy">Čeká na schválení</h3>
           {pending.length > 0 && (
             <span className="bg-gold text-navy text-xs font-bold px-2 py-0.5">{pending.length}</span>
           )}
@@ -379,7 +379,7 @@ export function ExpenseAdmin({ seedRequests }: { seedRequests: ExpenseRequest[] 
       {processed.length > 0 && (
         <div className="bg-white border border-[rgba(13,33,79,0.14)] overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100">
-            <h3 className="font-headline font-semibold text-navy">Vyřízené doklady</h3>
+            <h3 className="font-headline font-semibold text-navy">Vyřízené · doklady, neschopenky a srážky</h3>
           </div>
           <div className="divide-y divide-slate-50">
             {processed.map((r) => (

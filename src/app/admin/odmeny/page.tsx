@@ -29,7 +29,7 @@ export default async function OdmenyPage() {
   return (
     <AppShell title="Přehled odměn" isAdmin={true} userName={session.user.name} userEmail={session.user.email}>
       <div className="w-full">
-        <PageHero kicker="Administrace" title="Přehled odměn">Výplaty, faktury OSVČ a doklady k proplacení po lidech a měsících.</PageHero>
+        <PageHero kicker="Administrace" title="Přehled odměn">Výplaty, faktury OSVČ, doklady, srážky a budgety týmů po lidech a měsících.</PageHero>
         <OdmenySection payslipRows={payslipRows} icoEmployees={icoEmployees} invoices={DEMO_ICO_INVOICES} expenseRequests={DEMO_EXPENSE_REQUESTS} />
       </div>
     </AppShell>

@@ -18,7 +18,7 @@ const SUB_TABS = [
   { id: 'pasky', label: 'Výplatní pásky', icon: IconContract },
   { id: 'faktury', label: 'Přehled faktur OSVČ', icon: IconContract },
   { id: 'kancelar', label: 'Faktury za kancelář', icon: IconReceipt },
-  { id: 'doklady', label: 'Doklady k proplacení', icon: IconReceipt },
+  { id: 'doklady', label: 'Doklady a srážky', icon: IconReceipt },
   { id: 'budgety', label: 'Budgety týmů', icon: IconBanknote },
 ] as const
 type SubTabId = typeof SUB_TABS[number]['id']
@@ -84,8 +84,8 @@ export function OdmenySection({
       {sub === 'doklady' && (
         <div className="space-y-4">
           <p className="text-sm text-slate-500">
-            Doklady, které lidé nahráli v záložce Moje odměna — příspěvky na sport, náklady ke klientům, cestovné
-            apod. Po schválení se částka promítne do jejich odměny/faktury za daný měsíc.
+            Doklady a neschopenky, které lidé nahráli v Moje odměna (náklady ke klientům, cestovné…), a srážky, které
+            zadáváš ty (nemoc, neplacené volno). Po schválení se částka přičte (+) nebo odečte (−) v odměně / faktuře za daný měsíc.
           </p>
           <ExpenseAdmin seedRequests={expenseRequests} />
         </div>

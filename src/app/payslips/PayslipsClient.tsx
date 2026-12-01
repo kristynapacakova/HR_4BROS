@@ -643,7 +643,7 @@ export function PayslipsClient({
         </div>
       )}
 
-      {/* Doklady k proplacení — sbalitelné, samo se rozbalí když je letos co řešit */}
+      {/* Doklady a neschopenky — sbalitelné, samo se rozbalí když je letos co řešit */}
       {employeeId && (
         <div className="bg-white border border-[rgba(13,33,79,0.14)] overflow-hidden">
           <button
@@ -653,7 +653,7 @@ export function PayslipsClient({
           >
             <div className="flex items-center gap-2">
               <Receipt className="w-4 h-4 text-violet flex-shrink-0" />
-              <p className="text-sm font-semibold text-navy">Doklady k proplacení</p>
+              <p className="text-sm font-semibold text-navy">Doklady a neschopenky</p>
               {myDocsThisMonth.length > 0 && (
                 <span className="bg-violet/10 text-violet text-xs font-medium px-2 py-0.5 rounded-full">{myDocsThisMonth.length}</span>
               )}
@@ -734,7 +734,7 @@ export function PayslipsClient({
                   className="flex items-center gap-2 px-4 py-2.5 border border-dashed border-slate-200 text-sm text-slate-400 hover:text-navy hover:border-slate-300 transition-colors w-full"
                 >
                   <Upload className="w-4 h-4 flex-shrink-0" />
-                  Nahrát doklad k proplacení
+                  Nahrát doklad nebo neschopenku
                 </button>
               ) : (
                 <form onSubmit={submitExpense} className="space-y-3 pt-1">

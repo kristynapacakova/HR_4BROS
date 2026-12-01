@@ -87,13 +87,13 @@ TL navrhne (jen pro OSVČ ze svého týmu) → notifikace HR → HR schválí/za
 `newAmount`, `reason` (povinné), `effectiveMonth/Year`, stav jako výše. Platná odměna v měsíci = poslední schválená změna s účinností ≤ měsíc; nahradí `invoice.salaryAmount`. Pro HPP neexistuje.
 
 ### Budget týmu na bonusy (`src/lib/team-budget-client.ts`, `fb-team-budget`)
-- Každý team leader má roční budget = **částka na člověka (výchozí 5 000 Kč) × aktivní lidé v jeho týmu** (Admin → Uživatelé → Team lead). HR může částku na člověka pro daný rok změnit (Přehled odměn → Budgety týmů).
+- Každý team leader má roční budget = **částka na člověka (výchozí 5 000 Kč) × aktivní lidé v jeho týmu** (Admin → Uživatelé → Team lead). S každým novým člověkem v týmu se budget zvýší o 5 000 Kč, s každým odchodem (deaktivace nebo přeřazení k jinému TL) sníží — počítá se živě. HR může částku na člověka pro daný rok změnit (Přehled odměn → Budgety týmů).
 - TL v **Můj tým** vidí budget, schválené, čekající a zbývající částky a **přidělí členovi bonus** (částka ≤ zbývá, za co, s výplatou za měsíc).
 - Bonus = `TeamAdjustment` se `budgetYear`; **schvaluje HR** v Přehled odměn → Budgety týmů. Čekající návrhy se z budgetu odečítají hned, zamítnuté se vrací. TL může čekající návrh stáhnout.
 - Schválený bonus se přičte k odměně (Moje odměna, faktura OSVČ) za zvolený měsíc.
 - Ostrá verze: TeamBudgetSetting (year, perPerson), bonus jako TeamAdjustment s budgetYear; hlídat limit i na serveru.
 
-### ExpenseRequest — doklad k proplacení (`MD:33-49`, `fb-expense-requests`)
+### ExpenseRequest — položka odměny: doklad, neschopenka, srážka (`MD:33-49`, `fb-expense-requests`)
 | Pole | Význam |
 |---|---|
 | employeeId, employeeName | ⚠️ jméno se z Moje odměna ukládá prázdné |

@@ -20,7 +20,7 @@ Podrobnosti ke každé oblasti jsou v kapitolách 1–7.
 | Faktury za kancelář | Vystavená faktura je neměnná; změna částky platí od dalšího měsíce | `freezeIssuedInvoices` v `src/lib/fakturoid.ts` |
 | Šablony | Nahrání z Wordu 1:1 včetně tabulek a příloh; náhled ve vizuálu 4Bros 2026 | `src/lib/template-text.ts`, `src/lib/contract-doc.ts` |
 | Odměna | HR nastaví v Uživatelích nástupní odměnu a změny od měsíce: paušál ↔ hodinovka z úvazku; propisuje se do výplat, faktur OSVČ i přehledu | `src/lib/pay-client.ts` |
-| Doklady k proplacení | Od lidí jen + položka a neschopenka (každý, i OSVČ); HR zadá za kohokoli proplacení nebo srážku (nemoc, neplacené volno) s návrhem částky podle Pravidel | `src/app/admin/vydaje/ExpenseAdmin.tsx` |
+| Doklady a srážky | Od lidí jen + položka a neschopenka (každý, i OSVČ); HR zadá za kohokoli proplacení nebo srážku (nemoc, neplacené volno) s návrhem částky podle Pravidel | `src/app/admin/vydaje/ExpenseAdmin.tsx` |
 | Budget týmu | 5 000 Kč / člověk / rok (HR může pro rok změnit); TL přiděluje bonusy, HR schvaluje, přičte se k odměně | `src/lib/team-budget-client.ts` |
 | Absence | V portálu nejsou — jen TrackDeck, bez propojení | kap. 5 |
 | Kalendář akcí | HR zadává akce i narozeniny v portálu → zápis do sdíleného Google Kalendáře firmy (simulace) | `src/lib/company-events-client.ts` |
