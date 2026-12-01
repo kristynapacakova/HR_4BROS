@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { IconBanknote, IconContract, IconReceipt } from '@/components/BrandIcons'
-import { OdmenyTabs, type PayslipRow } from './OdmenyTabs'
+import type { PayslipRow } from './OdmenyTabs'
+import { OdmenyOverview } from './OdmenyOverview'
 import { InvoiceOverview } from '../faktury/InvoiceOverview'
 import { ExpenseAdmin } from '../vydaje/ExpenseAdmin'
 import { PayScheduleSettings } from './PayScheduleSettings'
@@ -57,7 +58,7 @@ export function OdmenySection({
       {sub === 'odmeny' && (
         <div className="space-y-4">
           <p className="text-sm text-slate-500">Přehled odměn po lidech za celý rok nebo vybraný měsíc (HPP, DPP, DPČ i OSVČ). U OSVČ je částka fakturace — čistá = hrubá.</p>
-          <OdmenyTabs payslips={payslipRows} />
+          <OdmenyOverview rows={payslipRows} />
         </div>
       )}
 
