@@ -11,7 +11,7 @@ Stav: listopad 2026. Aplikace dnes nemá databázi — data jsou v `src/lib/mock
 | 2 | [Lidé, profil, tým, majetek, analytika](02-lide-profil-majetek.md) | člověk a jeho pole, medailonek, Můj účet, team lead, majetek, analytika |
 | 3 | [Odměny a peníze](03-odmeny.md) | výplaty, faktury OSVČ, termíny, doklady, benefity, vzdělávání, návrhy TL, výpočet nemoci |
 | 4 | [Smlouvy, směrnice, dokumenty, BOZP](04-smlouvy-smernice-dokumenty.md) | šablony, průběh podpisu, archiv, PDF, směrnice a potvrzení, BOZP, onboarding, soubory |
-| 5 | [Schránka, notifikace, akce, docházka, Dashboard](05-komunikace-akce-dochazka.md) | anonymita, notifikace, Google Kalendář, TrackDeck, úkoly na Dashboardu |
+| 5 | [Schránka, notifikace, akce, Dashboard](05-komunikace-akce-dochazka.md) | anonymita, notifikace, sdílený Google Kalendář, úkoly na Dashboardu; absence v portálu nejsou |
 | 6 | [**K rozhodnutí**](06-k-rozhodnuti.md) | integrace a pravidla, která je potřeba rozhodnout (s prázdným sloupcem na odpověď) |
 | 7 | [Chyby a nesoulady](07-chyby-a-nesoulady.md) | co jsme při průzkumu našli, 🔧 = jde opravit už teď |
 | 8 | [**Stav a úkoly**](08-stav-a-ukoly.md) | co je v demu hotové, co čeká na ostrou verzi, co zbývá rozhodnout |
@@ -37,10 +37,10 @@ Person ─┬─ UserAccount (Google přihlášení, role)          1:1
         ├─  BenefitSelection, EduBudget (na rok)
         ├─< TeamAdjustment, SalaryChange                    návrhy TL ke schválení HR
         ├─< Asset (assignedTo)
-        ├─< Absence (z TrackDecku?)
+        ├─< PayTerm                                         odměna od měsíce (mzda / paušál, úvazek, hodinovka)
         ├─< Notification
         ├─< Document / StoredFile                           všechny soubory
         ├─  TeamProfile (fotka, medailonek, přezdívka)      1:1
         └─  Feedback (jen u podepsaných; anonymní BEZ vazby)
-CompanyEvent · Settings (firma, termíny, částky, číselníky, iCal)
+CompanyEvent · Settings (firma, termíny, částky, číselníky, sdílený kalendář)
 ```

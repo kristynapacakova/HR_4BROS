@@ -2,9 +2,8 @@ import { Suspense } from 'react'
 import { auth } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { AppShell } from '@/components/layout/AppShell'
-import { DEMO_USER, DEMO_TEAM, DEMO_ASSETS, ASSET_TYPES, ASSET_CONDITIONS, SENIORITY_LEVELS, EMPLOYMENT_TYPES, payslipsFor, salaryInfoFor, demoTeamIdFor, DEMO_LEAVE_REQUESTS, getDemoUserById } from '@/lib/mock-data'
+import { DEMO_USER, DEMO_TEAM, DEMO_ASSETS, ASSET_TYPES, ASSET_CONDITIONS, SENIORITY_LEVELS, EMPLOYMENT_TYPES, payslipsFor, salaryInfoFor, demoTeamIdFor, getDemoUserById } from '@/lib/mock-data'
 import { PayslipsClient } from '@/app/payslips/PayslipsClient'
-import { TimeOffPanel } from './panels/TimeOffPanel'
 import { DocumentsPanel } from './panels/DocumentsPanel'
 import { AccountCard } from './AccountCard'
 import { getHrSource } from '@/lib/hr/source'
@@ -35,19 +34,6 @@ export default async function ProfilePage() {
     { label: 'Nájem kancelářského místa', amount: teamMember.officeAmount },
     { label: 'Občerstvení', amount: teamMember.refreshAmount ?? 0 },
   ] : undefined
-
-  // Dny nemoci v aktuálním měsíci → rozpis srážky v Moje odměna
-  const now = new Date()
-  const sickDaysThisMonth = DEMO_LEAVE_REQUESTS
-    .filter(r => (r.type === 'NEMOC' || r.type === 'SICK') && r.status !== 'REJECTED')
-    .reduce((sum, r) => {
-      const start = new Date(r.startDate)
-      const end = new Date(r.endDate)
-      if (end.getMonth() !== now.getMonth() && start.getMonth() !== now.getMonth()) return sum
-      const from = start.getMonth() === now.getMonth() ? start : new Date(now.getFullYear(), now.getMonth(), 1)
-      const to = end.getMonth() === now.getMonth() ? end : new Date(now.getFullYear(), now.getMonth() + 1, 0)
-      return sum + Math.max(0, Math.round((to.getTime() - from.getTime()) / 86400000) + 1)
-    }, 0)
 
   return (
     <AppShell
@@ -94,15 +80,8 @@ export default async function ProfilePage() {
                 employmentType={user.employmentType ?? 'HPP'}
                 pageTitle={payslipsLabel}
                 icoExpenses={icoExpenses}
-                sickDays={sickDaysThisMonth}
                 employeeId={user.id}
                 employeeName={user.name}
-              />
-            ),
-            timeOffPanel: (
-              <TimeOffPanel
-                isEmployee={['HPP', 'DPP', 'DPC'].includes(user.employmentType ?? '')}
-                monthlySalary={(user as typeof DEMO_USER).monthlySalary ?? null}
               />
             ),
             documentsPanel: <DocumentsPanel isHPP={user.employmentType === 'HPP'} personId={teamMember?.id} />,

@@ -1,5 +1,6 @@
 'use client'
 
+import { lastPayChangeOf } from '@/lib/pay-client'
 import { DEMO_SALARY_CHANGES, DEMO_TEAM, SALARY_HISTORY, type PersonRecord } from '../mock-data'
 import { useStoredContracts, type StoredContract } from '../contract-file-client'
 import { useFlowContracts, flowAsStored } from '../contract-flow-client'
@@ -22,6 +23,10 @@ export function lastSalaryChangeOf(personId: string, now = new Date()): string |
     const d = `${c.effectiveYear}-${String(c.effectiveMonth).padStart(2, '0')}-01`
     if (d.slice(0, 7) <= key && (!last || d > last)) last = d
   }
+  // změny odměny zadané HR v Admin → Uživatelé
+  let fromPay: string | null = null
+  try { fromPay = lastPayChangeOf(personId, now) } catch { /* server */ }
+  if (fromPay && (!last || fromPay > last)) last = fromPay
   return last
 }
 

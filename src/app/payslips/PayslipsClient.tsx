@@ -3,17 +3,17 @@
 import { MyOfficeInvoices, OfficeInvoiceModal, OfficeInvoiceStatusTag, useOfficeInvoices } from '@/components/OfficeInvoices'
 
 import { useEffect, useRef, useState } from 'react'
-import { Banknote, ChevronDown, TrendingUp, Clock, Download, Stethoscope, Dumbbell, Receipt, Upload, CheckCircle2, XCircle, Trash2, Pencil, Plane, Eye } from 'lucide-react'
-import { computeSickPay } from '@/app/profile/panels/SickPayCard'
+import { Banknote, ChevronDown, TrendingUp, Clock, Download, Dumbbell, Receipt, Upload, CheckCircle2, XCircle, Trash2, Pencil, Eye } from 'lucide-react'
 import {
   DEMO_BENEFIT_SELECTION, DEMO_SPORT_REQUESTS, SPORT_CONTRIBUTION_AMOUNT, ICO_MONTHLY_EXPENSES,
-  DEMO_EXPENSE_REQUESTS, EXPENSE_CATEGORIES, INVOICE_STATUS_LABELS, DEMO_TEAM_LEAVES, DEMO_TEAM, PERSONA_EMAIL_BY_ID,
+  DEMO_EXPENSE_REQUESTS, EXPENSE_CATEGORIES, INVOICE_STATUS_LABELS, DEMO_TEAM, PERSONA_EMAIL_BY_ID,
   type BenefitType, type ExpenseRequest, type SalaryInfo as MockSalaryInfo, type SportBenefitRequest, type InvoicePaymentStatus,
 } from '@/lib/mock-data'
 import { loadBenefitSelections, loadSportRequests, saveSportRequests, BENEFIT_CHANGED_EVENT } from '@/lib/benefit-client'
 import { loadExpenseRequests, saveExpenseRequests, EXPENSE_CHANGED_EVENT } from '@/lib/expense-client'
 import { loadInvoiceStatuses, invoiceStatusKey, INVOICE_STATUS_CHANGED_EVENT } from '@/lib/invoice-status-client'
 import { saveReceiptFile } from '@/lib/receipt-file-client'
+import { usePayTerms } from '@/lib/pay-client'
 import { ReceiptLink } from '@/components/ReceiptLink'
 import { loadPayslipFiles, openPayslipFile, payslipKey, PAYSLIP_FILES_CHANGED_EVENT, type PayslipFile } from '@/lib/payslip-file-client'
 
@@ -42,19 +42,6 @@ function signedAmount(exp: ExpenseRequest) {
   return exp.sign === 'MINUS' ? -exp.amount : exp.amount
 }
 
-/** Kalendářní dny schválené absence daného typu, které spadají do daného měsíce. */
-function leaveDaysInMonth(userName: string, type: 'ANNUAL' | 'SICK', month: number, year: number): number {
-  const monthStart = new Date(year, month - 1, 1)
-  const monthEnd = new Date(year, month, 0)
-  return DEMO_TEAM_LEAVES
-    .filter((l) => l.userName === userName && l.type === type && l.status === 'APPROVED')
-    .reduce((sum, l) => {
-      const start = l.startDate < monthStart ? monthStart : l.startDate
-      const end = l.endDate > monthEnd ? monthEnd : l.endDate
-      if (end < start) return sum
-      return sum + Math.round((end.getTime() - start.getTime()) / 86400000) + 1
-    }, 0)
-}
 
 interface Payslip {
   id: string
@@ -153,7 +140,7 @@ function IcoMonthRow({ p, benefitType, sportRequests, expenseRequests, employeeI
       </tr>
       {open && (
         <tr>
-          <td colSpan={7} className="px-6 pb-4">
+          <td colSpan={6} className="px-6 pb-4">
             <div className="bg-[#f3f0fd] p-3.5 space-y-2.5 text-sm">
               <div className="flex items-center justify-between gap-4">
                 <span className="text-slate-500 flex items-center gap-1.5">
@@ -258,14 +245,9 @@ function HppMonthRow({ p, benefitType, sportRequests, expenseRequests, employeeN
   const monthExpenses = expenseRequests.filter(e => e.status === 'APPROVED' && e.month === p.month && e.year === p.year)
   const sportAmount = benefitType === 'SPORT_CONTRIBUTION' && monthSportApproved ? SPORT_CONTRIBUTION_AMOUNT : 0
 
-  const vacationDays = employeeName ? leaveDaysInMonth(employeeName, 'ANNUAL', p.month, p.year) : 0
-  const sickDays = employeeName ? leaveDaysInMonth(employeeName, 'SICK', p.month, p.year) : 0
-  const sick = sickDays > 0 ? computeSickPay(monthlySalary, sickDays) : null
-
   const otherItems = [
     ...(sportAmount !== 0 ? [{ label: 'Příspěvek na sport', amount: sportAmount }] : []),
     ...monthExpenses.map((e) => ({ label: e.title, amount: signedAmount(e) })),
-    ...(sick ? [{ label: `Nemoc — srážka (${sickDays} ${sickDays === 1 ? 'den' : sickDays < 5 ? 'dny' : 'dní'})`, amount: -sick.deduction }] : []),
   ]
   const otherTotal = otherItems.reduce((s, i) => s + i.amount, 0)
   const total = p.netAmount + otherTotal
@@ -280,9 +262,6 @@ function HppMonthRow({ p, benefitType, sportRequests, expenseRequests, employeeN
         <td className="px-6 py-3 font-medium text-navy whitespace-nowrap">{MONTH_NAMES[p.month - 1]} {p.year}</td>
         <td className="px-4 py-3 text-slate-600">{fmt(p.grossAmount, p.currency)}</td>
         <td className="px-4 py-3 text-slate-600">{fmt(p.netAmount, p.currency)}</td>
-        <td className="px-4 py-3 text-slate-600">
-          {vacationDays > 0 ? `${vacationDays} ${vacationDays === 1 ? 'den' : vacationDays < 5 ? 'dny' : 'dní'}` : '—'}
-        </td>
         <td className="px-4 py-3 text-slate-600">
           {otherItems.length > 0 ? (
             <span className="relative inline-flex items-center gap-1">
@@ -313,7 +292,7 @@ function HppMonthRow({ p, benefitType, sportRequests, expenseRequests, employeeN
       </tr>
       {open && (
         <tr>
-          <td colSpan={7} className="px-6 pb-4">
+          <td colSpan={6} className="px-6 pb-4">
             <div className="bg-[#f3f0fd] p-3.5 space-y-2.5 text-sm">
               <div className="flex items-center justify-between gap-4">
                 <span className="text-slate-500 flex items-center gap-1.5">
@@ -328,15 +307,6 @@ function HppMonthRow({ p, benefitType, sportRequests, expenseRequests, employeeN
                 </span>
                 <span className="font-medium text-navy">{fmt(p.netAmount, p.currency)}</span>
               </div>
-              {vacationDays > 0 && (
-                <div className="flex items-center justify-between gap-4 pt-2 border-t border-white">
-                  <span className="text-slate-500 flex items-center gap-1.5">
-                    <Plane className="w-3.5 h-3.5 text-navy flex-shrink-0" />
-                    Dovolená — {vacationDays} {vacationDays === 1 ? 'den' : vacationDays < 5 ? 'dny' : 'dní'}
-                  </span>
-                  <span className="text-xs text-slate-400">zahrnuto ve mzdě, bez srážky</span>
-                </div>
-              )}
               {otherItems.length > 0 && (
                 <div className="pt-2 border-t border-white space-y-1.5">
                   {otherItems.map((it) => (
@@ -382,7 +352,6 @@ function HppYearTable({ year, payslips, benefitType, sportRequests, expenseReque
             <th className="px-6 py-3 font-medium">Období</th>
             <th className="px-4 py-3 font-medium">Hrubá mzda</th>
             <th className="px-4 py-3 font-medium">Čistá mzda</th>
-            <th className="px-4 py-3 font-medium">Dovolená</th>
             <th className="px-4 py-3 font-medium">Další</th>
             <th className="px-4 py-3 font-medium">K výplatě</th>
             <th className="px-4 py-3"></th>
@@ -399,12 +368,10 @@ function HppYearTable({ year, payslips, benefitType, sportRequests, expenseReque
 }
 
 export function PayslipsClient({
-  payslips,
-  salaryInfo,
+  payslips: payslipsIn,
+  salaryInfo: salaryInfoIn,
   employmentType,
   pageTitle,
-  sickDays = 0,
-  vacationDays = 0,
   employeeId,
   employeeName,
   icoExpenses = ICO_MONTHLY_EXPENSES,
@@ -413,18 +380,32 @@ export function PayslipsClient({
   salaryInfo: SalaryInfo
   employmentType: string
   pageTitle: string
-  /** Dny nemoci v aktuálním měsíci — zobrazí rozpis srážky */
-  sickDays?: number
-  /** Dny dovolené v aktuálním měsíci — zobrazí info, že se nijak neodečítají ze mzdy */
-  vacationDays?: number
   employeeId?: string
   employeeName?: string
   /** Individuální měsíční položky OSVČ (nájem kancelářského místa, občerstvení) — liší se člověk od člověka */
   icoExpenses?: { label: string; amount: number }[]
 }) {
-  const [showSickDetail, setShowSickDetail] = useState(false)
   // přihlašovací id → člověk v týmu (pásky nahrává HR pod id člověka)
   const personId = employeeId ? (DEMO_TEAM.find(m => m.id === employeeId) ?? DEMO_TEAM.find(m => m.email === PERSONA_EMAIL_BY_ID[employeeId]))?.id : undefined
+  // částky podle odměny, kterou nastavuje HR v Admin → Uživatelé (platí od měsíce)
+  const pay = usePayTerms()
+  const payslips = personId ? payslipsIn.map(p => ({ ...p, ...pay.amountsFor(personId, employmentType, p.year, p.month, p) })) : payslipsIn
+  const salaryInfo = (() => {
+    if (!personId) return salaryInfoIn
+    const list = pay.terms(personId)
+    const nowKey = new Date().toISOString().slice(0, 7)
+    const valid = list.filter(t => t.from <= nowKey)
+    const last = valid[valid.length - 1]
+    const prevT = valid[valid.length - 2]
+    const real = payslips.find(p => !p.planned)
+    return {
+      ...salaryInfoIn,
+      currentSalary: real?.grossAmount ?? last?.monthly ?? salaryInfoIn.currentSalary,
+      startingSalary: list[0]?.monthly ?? salaryInfoIn.startingSalary,
+      lastRaiseDate: last && prevT ? new Date(`${last.from}-01`) : null,
+      lastRaiseAmount: last && prevT ? last.monthly - prevT.monthly : null,
+    }
+  })()
   const [benefitType, setBenefitType] = useState<BenefitType | null>(null)
   const [approvedThisMonth, setApprovedThisMonth] = useState(false)
   const [allSportRequests, setAllSportRequests] = useState<SportBenefitRequest[]>([])
@@ -819,14 +800,13 @@ export function PayslipsClient({
       )}
 
       {/* Rozpis odměny tento měsíc — základ, doplňkové položky, benefit, nemoc, k výplatě */}
-      {latestReal && (isICO || benefitType || approvedExpensesThisMonth.length > 0 || (!isICO && (sickDays > 0 || vacationDays > 0))) && (() => {
-        const sick = !isICO && sickDays > 0 ? computeSickPay(salaryInfo.currentSalary, sickDays) : null
+      {latestReal && (isICO || benefitType || approvedExpensesThisMonth.length > 0) && (() => {
         const benefitAmount =
           benefitType === 'SPORT_CONTRIBUTION' && approvedThisMonth ? SPORT_CONTRIBUTION_AMOUNT :
           0
         const icoExpensesTotal = isICO ? icoExpenses.reduce((s, e) => s + e.amount, 0) : 0
         const approvedExpensesTotal = approvedExpensesThisMonth.reduce((s, e) => s + signedAmount(e), 0)
-        const adjustedNet = latestReal.netAmount + benefitAmount + icoExpensesTotal + approvedExpensesTotal - (sick?.deduction ?? 0)
+        const adjustedNet = latestReal.netAmount + benefitAmount + icoExpensesTotal + approvedExpensesTotal
 
         return (
           <div className="bg-white border border-[rgba(13,33,79,0.14)] p-5">
@@ -869,16 +849,6 @@ export function PayslipsClient({
                 </div>
               )}
 
-              {!isICO && vacationDays > 0 && (
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-slate-500 flex items-center gap-1.5">
-                    <Plane className="w-3.5 h-3.5 text-navy flex-shrink-0" />
-                    Dovolená — {vacationDays} {vacationDays === 1 ? 'den' : vacationDays < 5 ? 'dny' : 'dní'}
-                  </span>
-                  <span className="text-xs text-slate-400">zahrnuto ve mzdě, bez srážky</span>
-                </div>
-              )}
-
               {benefitType === 'SPORT_CONTRIBUTION' && (
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-slate-500 flex items-center gap-1.5">
@@ -903,35 +873,6 @@ export function PayslipsClient({
                 </div>
               ))}
 
-              {sick && (
-                <div>
-                  <button onClick={() => setShowSickDetail(s => !s)} className="w-full flex items-center justify-between gap-4 text-left">
-                    <span className="text-slate-500 flex items-center gap-1.5">
-                      <Stethoscope className="w-3.5 h-3.5 text-navy flex-shrink-0" />
-                      Nemoc — {sickDays} {sickDays === 1 ? 'den' : sickDays < 5 ? 'dny' : 'dní'}
-                      <ChevronDown className={`w-3.5 h-3.5 text-slate-300 transition-transform ${showSickDetail ? 'rotate-180' : ''}`} />
-                    </span>
-                    <span className="font-medium text-navy">−{fmt(sick.deduction, 'CZK')}</span>
-                  </button>
-                  {showSickDetail && (
-                    <div className="mt-3 bg-[#f3f0fd] p-4 space-y-1.5">
-                      {[
-                        ['Průměrný hodinový výdělek', `${fmt(sick.avgHourly, 'CZK')}/h`],
-                        ['Po redukci (90/60/30 %)', `${fmt(sick.reduced, 'CZK')}/h`],
-                        ['Náhrada mzdy (60 % redukovaného)', `${fmt(sick.compensationHourly, 'CZK')}/h`],
-                        ['Náhrada za den (8 h)', fmt(sick.compensationDay, 'CZK')],
-                        [`Hrazeno zaměstnavatelem (1.–14. den)`, `${sick.employerDays} dní → ${fmt(sick.compensationTotal, 'CZK')}`],
-                        ...(sick.csszDays > 0 ? [['Od 15. dne platí ČSSZ (nemocenské)', `${sick.csszDays} dní`]] : []),
-                      ].map(([label, value]) => (
-                        <div key={label as string} className="flex items-center justify-between gap-4">
-                          <span className="text-slate-500">{label}</span>
-                          <span className="font-semibold text-navy whitespace-nowrap">{value}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
 
               <div className="flex items-center justify-between gap-4 pt-2.5 border-t border-slate-200">
                 <span className="text-navy font-semibold">{isICO ? 'Odměna k fakturaci' : 'Čistá k výplatě'}</span>

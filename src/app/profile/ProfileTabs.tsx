@@ -56,7 +56,7 @@ function tenure(startDate?: Date | null): string {
 
 export function ProfileTabs({
   user, assets, assetTypes, assetConditions, isAdmin, hrData, seniorityLevels, employmentTypes,
-  payslipsLabel, payslipsPanel, timeOffPanel, documentsPanel,
+  payslipsLabel, payslipsPanel, documentsPanel,
   activeTab, onTabChange, hideNav, stacked, sectionHeader, formLayout,
 }: {
   user: User & { startDate?: Date | null }
@@ -69,7 +69,6 @@ export function ProfileTabs({
   employmentTypes?: { value: string; label: string }[]
   payslipsLabel?: string
   payslipsPanel?: React.ReactNode
-  timeOffPanel?: React.ReactNode
   documentsPanel?: React.ReactNode
   /** Řízení záložek zvenku (varianty rozvržení). */
   activeTab?: string

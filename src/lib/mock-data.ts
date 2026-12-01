@@ -419,7 +419,7 @@ export const SALARY_HISTORY: Record<string, { from: string; gross: number }[]> =
 /** Čistá mzda k hrubé (HPP, sleva na poplatníka) — pevné hodnoty, ať jsou čísla všude stejná */
 const NET_TABLE: Record<number, number> = { 28000: 23800, 42000: 32600, 55000: 40500, 58000: 42600, 60000: 44200, 65000: 47800, 70000: 51200, 85000: 61400 }
 const NET_RATIO: Record<string, number> = { HPP: 0.735, DPC: 0.8, DPP: 0.85, STAZ: 0.85 }
-function netOf(employmentType: string, gross: number) {
+export function netOf(employmentType: string, gross: number) {
   if (employmentType === 'ICO') return gross
   if (employmentType === 'HPP' && NET_TABLE[gross]) return NET_TABLE[gross]
   return Math.round((gross * (NET_RATIO[employmentType] ?? 0.75)) / 100) * 100

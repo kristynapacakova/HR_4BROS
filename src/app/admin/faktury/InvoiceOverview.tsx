@@ -7,6 +7,7 @@ import { INVOICE_STATUS_LABELS, DEMO_TEAM_ADJUSTMENTS, DEMO_SALARY_CHANGES, DEMO
 import { loadInvoiceStatuses, saveInvoiceStatus, invoiceStatusKey, INVOICE_STATUS_CHANGED_EVENT } from '@/lib/invoice-status-client'
 import { loadTeamAdjustments, saveTeamAdjustments, TEAM_ADJUSTMENT_CHANGED_EVENT } from '@/lib/team-adjustment-client'
 import { loadSalaryChanges, saveSalaryChanges, SALARY_CHANGE_CHANGED_EVENT } from '@/lib/salary-change-client'
+import { usePayTerms, termAt, setPayTerm, hourlyFromMonthly } from '@/lib/pay-client'
 import { pushNotification } from '@/lib/notifications-client'
 import { useActiveInMonth } from '@/lib/user-status-client'
 
@@ -75,6 +76,7 @@ export function InvoiceOverview({ employees, invoices, canPropose, proposerId, p
   const [statuses, setStatuses] = useState<Record<string, InvoicePaymentStatus>>({})
   const [adjustments, setAdjustments] = useState<TeamAdjustmentRequest[]>([])
   const [salaryChanges, setSalaryChanges] = useState<SalaryChangeRequest[]>([])
+  const pay = usePayTerms()
   const [adjustForm, setAdjustForm] = useState<AdjustFormState | null>(null)
   const [rateForm, setRateForm] = useState<RateFormState | null>(null)
 
@@ -132,6 +134,9 @@ export function InvoiceOverview({ employees, invoices, canPropose, proposerId, p
 
   // Poslední schválená trvalá změna odměny, jejíž "platí od" je v daném období nebo dřív.
   const effectiveRateFor = (employeeId: string, m: number, y: number, baseAmount: number) => {
+    // odměna nastavená HR v Admin → Uživatelé (platí od měsíce) má přednost
+    const term = pay.at(employeeId, y, m)
+    if (term) return term.monthly
     const applicable = salaryChanges
       .filter((c) => c.employeeId === employeeId && c.status === 'APPROVED')
       .filter((c) => c.effectiveYear < y || (c.effectiveYear === y && c.effectiveMonth <= m))
@@ -227,6 +232,12 @@ export function InvoiceOverview({ employees, invoices, canPropose, proposerId, p
   const decideRateChange = (id: string, status: 'APPROVED' | 'REJECTED') => {
     const req = salaryChanges.find((c) => c.id === id)
     saveSalaryChanges(salaryChanges.map((c) => (c.id === id ? { ...c, status } : c)))
+    // schválená změna se zapíše do odměny člověka (Admin → Uživatelé) — platí od zvoleného měsíce
+    if (req && status === 'APPROVED') {
+      const cur = termAt(req.employeeId, req.effectiveYear, req.effectiveMonth)
+      const hours = cur?.hours ?? 160
+      setPayTerm(req.employeeId, { from: `${req.effectiveYear}-${String(req.effectiveMonth).padStart(2, '0')}`, monthly: req.newAmount, hours, hourly: hourlyFromMonthly(req.newAmount, hours), entered: 'monthly', note: `návrh TL: ${req.reason}`.slice(0, 80) })
+    }
     if (req) {
       pushNotification({
         recipientEmail: req.teamLeadEmail,

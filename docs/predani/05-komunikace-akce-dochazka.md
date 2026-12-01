@@ -55,41 +55,11 @@
 - Dřívější načítání z Google přes tajnou iCal adresu je zrušené (směr je teď portál → kalendář).
 - Účast na akcích (RSVP) — kód existuje, nepoužívá se.
 
-## Docházka, dovolená, absence — portál vs. TrackDeck
-Schvalování dovolené se přesunulo do **TrackDecku**, ale **integrace neexistuje** a modul v portálu je napůl odpojený:
-
-| Část | Stav |
-|---|---|
-| `/time-off` (moje docházka, žádost) | funguje, nic neukládá, **není v menu** |
-| `/admin/leave-requests` (schvalování) | HR + TL svého týmu, nic neukládá, **není v menu** |
-| `/admin/leave-calendar` (Docházka firmy) | HR úpravy (⚠️ HR ho nemá v menu), TL čte **celou firmu** |
-| Absence (`DEMO_TEAM_LEAVES`) | **používá se pro výpočet srážky za nemoc a dní dovolené ve výplatě** a pro kalendář |
-
-**K rozhodnutí:**
-- **(a)** TrackDeck je zdroj pravdy → portál jen **importuje schválené absence** (výplata, kalendář, případně zůstatek); `/time-off` a schvalování v portálu smazat. Napojení osob přes e-mail.
-- **(b)** portál žádosti vlastní → dopsat ukládání.
-- Kdo je zdroj pravdy pro zůstatek dovolené.
-
-### Absence — pole
-Člověk (⚠️ dnes **jméno jako text** → `personId`), typ, od, do (včetně), stav (APPROVED / PENDING / REJECTED).
-
-### Pravidla docházky
-| Pravidlo |
-|---|
-| Schvaluje se **jen dovolená**; ostatní typy (home office, nemoc, lékař, pohřeb, placené/neplacené volno) se zapisují automaticky |
-| HR schvaluje všechny, TL svůj tým (⚠️ serverové API TL zakazuje) |
-| Upozornění na překryv: další dovolené lidí se stejným TL ve stejném období |
-| Žádost: typ, od, do (≥ od), důvod povinné; půlden = 0,5; u nemoci volitelná neschopenka (PDF/PNG/JPG, max 10 MB) |
-| Pracovní dny = Po–Pá bez státních svátků; svátky se z dovolené neodečítají |
-| Státní svátky ČR včetně Velikonoc (⚠️ funkce zkopírovaná na 4 místech) |
-| Pravidla (text, nevynucuje se): nárok 25 dní, převod max 5 dní do Q1, home office ohlásit do 7:59 na Slack, nemoc hrazena 1.–15. den |
-
-### Nesoulady
-- **4 různé číselníky typů absencí** → jeden číselník s vlastnostmi (odečítá z dovolené, potřebuje schválení, placené).
-- Pracovní vs. kalendářní dny (formulář pracovní, výplata a kalendář kalendářní).
-- Zůstatek dovolené: 20 (natvrdo) vs. nárok 25 u člověka vs. Pravidla 25; nárok člověka se nikde nepoužívá. Zůstatek je pro všechny stejný, i pro OSVČ.
-- Pravidla: nemoc 1.–15. den × výpočet 14 dní.
-- Kalendář přidává absenci od HR jako „čeká na schválení“.
+## Docházka, dovolená, absence — v portálu nejsou
+**Rozhodnuto (HR, 12/2026):** dovolená, nemoc a ostatní absence se řeší **jen v TrackDecku**. Portál je **neobsahuje a s TrackDeckem není propojený vůbec** (ani absence, ani hodiny OSVČ).
+- Odstraněno: `/time-off`, `/admin/leave-requests`, `/admin/leave-calendar` (Docházka firmy), záložka volna v Můj účet, nahrání neschopenky, sloupec Dovolená a srážka za nemoc ve výplatách, pole nárok dovolené u člověka.
+- V Pravidlech zůstává jen text firemních pravidel (dovolená, nemoc) a orientační kalkulačka náhrady při nemoci.
+- Zbytky v `mock-data.ts` (`DEMO_LEAVE_REQUESTS`, `DEMO_TEAM_LEAVES`, `annualLeaveDays`) se nikde nepoužívají — do databáze je nepřenášet.
 
 ## Dashboard — To do list (úkoly)
 | Úkol | Podmínka | Kdo |

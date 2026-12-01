@@ -5,6 +5,7 @@ import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { DEMO_TEAM } from '@/lib/mock-data'
 import { Avatar, personView, useProfiles } from '@/app/team/teamPeople'
 import { useActiveInMonth } from '@/lib/user-status-client'
+import { usePayTerms } from '@/lib/pay-client'
 import type { PayslipRow } from './OdmenyTabs'
 
 const MONTHS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec']
@@ -22,7 +23,9 @@ const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0)
 export function OdmenyOverview({ rows: all }: { rows: PayslipRow[] }) {
   const profiles = useProfiles()
   const activeInMonth = useActiveInMonth()
-  const rowsAll = all.filter(r => activeInMonth(r.personId, r.year, r.month))
+  const pay = usePayTerms()
+  // částky podle odměny nastavené v Admin → Uživatelé (platí od měsíce)
+  const rowsAll = all.filter(r => activeInMonth(r.personId, r.year, r.month)).map(r => ({ ...r, ...pay.amountsFor(r.personId, r.employmentType, r.year, r.month, r) }))
   const years = Array.from(new Set(rowsAll.map(r => r.year))).sort((a, b) => b - a)
   const [year, setYear] = useState(years[0])
   const [type, setType] = useState('ALL')

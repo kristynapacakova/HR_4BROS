@@ -19,6 +19,9 @@ Podrobnosti ke každé oblasti jsou v kapitolách 1–7.
 | Smlouva → profil | Údaje uživatele ve smlouvě se předvyplní z Můj účet a co chybí, se do profilu doplní | `src/lib/profile-data-client.ts` |
 | Faktury za kancelář | Vystavená faktura je neměnná; změna částky platí od dalšího měsíce | `freezeIssuedInvoices` v `src/lib/fakturoid.ts` |
 | Šablony | Nahrání z Wordu 1:1 včetně tabulek a příloh; náhled ve vizuálu 4Bros 2026 | `src/lib/template-text.ts`, `src/lib/contract-doc.ts` |
+| Odměna | HR nastaví v Uživatelích nástupní odměnu a změny od měsíce: paušál ↔ hodinovka z úvazku; propisuje se do výplat, faktur OSVČ i přehledu | `src/lib/pay-client.ts` |
+| Doklady k proplacení | Jen + položka; HR může zadat doklad za kohokoli | `src/app/admin/vydaje/ExpenseAdmin.tsx` |
+| Absence | V portálu nejsou — jen TrackDeck, bez propojení | kap. 5 |
 | Kalendář akcí | HR zadává akce i narozeniny v portálu → zápis do sdíleného Google Kalendáře firmy (simulace) | `src/lib/company-events-client.ts` |
 | Notifikace | Zvonek + e-mail (SMTP, jakmile se nastaví); Slack zatím ne | `pushNotification`, `src/app/api/notify-email/route.ts` |
 

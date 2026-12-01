@@ -76,7 +76,7 @@ function LoginForm() {
             <span className="whitespace-nowrap">Portál papíruje.</span>
           </h1>
           <p className="text-white/75 text-[15px] leading-relaxed max-w-[420px]">
-            Docházka, dovolené, smlouvy i&nbsp;odměny na jednom místě. Jasně, na rovinu a&nbsp;bez zbytečného papírování.
+            Smlouvy, odměny, směrnice i&nbsp;tým na jednom místě. Jasně, na rovinu a&nbsp;bez zbytečného papírování.
           </p>
         </div>
 

@@ -36,25 +36,6 @@ export function RoleCell({ person }: { person: PersonRecord }) {
   )
 }
 
-export function LeaveDaysCell({ person }: { person: PersonRecord }) {
-  const override = useOverride(person.id)
-  const current = override?.annualLeaveDays !== undefined ? override.annualLeaveDays : person.annualLeaveDays
-  const [value, setValue] = useState(current ?? '')
-
-  useEffect(() => { setValue(current ?? '') }, [current])
-
-  return (
-    <input
-      type="number"
-      min={0}
-      value={value}
-      placeholder="—"
-      onChange={(e) => setValue(e.target.value === '' ? '' : Number(e.target.value))}
-      onBlur={() => savePersonOverride(person.id, { annualLeaveDays: value === '' ? null : Number(value) })}
-      className="w-16 text-xs border border-slate-200 px-2 py-1.5 text-navy focus:outline-none focus:ring-2 focus:ring-violet focus:border-transparent"
-    />
-  )
-}
 
 export function IcoFieldsCell({ person }: { person: PersonRecord }) {
   const override = useOverride(person.id)

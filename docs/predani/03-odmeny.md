@@ -36,6 +36,22 @@ Všechny obrazovky (Moje odměna, Dokumenty, Přehled odměn v adminu, faktury O
 - Jen PDF. Napojení: soubor do úložiště (`Document`, kind = PAYSLIP) — dnes jen v prohlížeči (větší soubory jen jménem).
 - **K rozhodnutí:** nahrává HR ručně, nebo přijdou rovnou od mzdové účetní / ze mzdového systému?
 
+### PayTerm — odměna od měsíce (`src/lib/pay-client.ts`, `fb-pay-terms`)
+**Jediný zdroj odměny** pro Moje odměnu, Přehled odměn i faktury OSVČ. HR ji nastavuje v **Admin → Uživatelé → rozbalit člověka → Odměna**.
+| Pole | Význam |
+|---|---|
+| from | YYYY-MM — platí od měsíce; první záznam = **nástupní odměna** (smazat nejde) |
+| monthly | hrubá mzda (HPP/DPP/DPČ) nebo paušál OSVČ za měsíc |
+| hours | úvazek — hodin za měsíc |
+| hourly | Kč / h |
+| entered | co HR zadala (`monthly` / `hourly`) — druhé se dopočítá: paušál = hodinovka × hodiny (zaokrouhleno na 100), hodinovka = paušál / hodiny |
+| note | nepovinná poznámka (např. roční navýšení) |
+- Změna od měsíce se hned propíše do výplat a faktur od toho měsíce dál; čistá mzda se dopočítá (`netOf`).
+- Schválený návrh TL na změnu odměny (SalaryChange) se zapíše jako nový PayTerm.
+- U HPP po změně mzdy chybí nový mzdový výměr → úkol v Přehledu smluv a na Dashboardu (`lastPayChangeOf`).
+- Bez úprav HR se bere z údajů v `mock-data` (SALARY_HISTORY, monthlySalary, hourlyRate × monthlyHours).
+- Ostrá verze: tabulka PayTerm (personId, validFrom, monthly, hours, hourly, entered, note, createdBy, createdAt); zpětně proplacené měsíce neměnit.
+
 ### SalaryInfo — plat a navýšení (`MD:61-67`)
 `currentSalary` 65 000, `nextRaiseDate`, `nextRaiseAmount` +5000, `lastRaiseDate` (nepoužito). ⚠️ Bez vazby na člověka; zobrazuje se i OSVČ. Je základem výpočtu nemoci místo `monthlySalary` člověka.
 
@@ -133,7 +149,7 @@ Pravidla:
 | R2 | Průměrný hodinový výdělek = mzda × 12 / 2088 h. (Kalkulačka v Pravidlech počítá jinak: mzda / měsíční hodiny.) | systém | `SP:48-51` |
 | R3 | Srážka za nemoc = (mzda za den − náhrada za den) × dny 1–14. ⚠️ Dny od 15. se nesrážejí vůbec (správně by se měla srazit celá mzda, platí ČSSZ). Dny se počítají od začátku měsíce, ne nemoci. | systém | `SP:27-46` |
 | R4 | Dny nemoci/dovolené v měsíci = kalendářní dny schválených absencí (párováno podle jména), vč. víkendů. | systém | `payslips/page.tsx:7-19` |
-| R5 | **Výplata HPP/DPP/DPČ:** K výplatě = čistá + 600 (příspěvek na sport, je-li schválený a nastavený) + Σ schválených dokladů měsíce (+) − srážka za nemoc. DPP a DPČ se chovají stejně jako HPP. | | `PC:234-248` |
+| R5 | **Výplata HPP/DPP/DPČ:** K výplatě = čistá + 600 (příspěvek na sport, je-li schválený a nastavený) + Σ schválených dokladů měsíce (+). Nemoc ani dovolená se v portálu nepočítají (řeší TrackDeck a mzdová účetní). DPP a DPČ se chovají stejně jako HPP. | | `PC:234-248` |
 | R6 | **Faktura OSVČ:** Celkem = paušál + nájem místa + občerstvení + sport (+600 příspěvek, je-li schválený) + Σ schválených dokladů. | OSVČ | `PC:81-96` |
 | R7 | Doklad se počítá jen jako APPROVED, do měsíce, který si člověk zvolil. Nový doklad musí mít název, částku > 0 a soubor (obrázek/PDF). **Doklad je vždy jen + položka** (proplacení), strhnutí z odměny přes doklad není. **HR může doklad zadat za kohokoli** (Přehled odměn → Doklady → „Zadat doklad za člověka“): rovnou schválený, soubor nepovinný, člověk dostane upozornění. | | `PC:501-525` |
 | R8 | Platná odměna OSVČ = poslední schválená trvalá změna s účinností ≤ měsíc; jinak `salaryAmount` z faktury. Nesoulad s fakturou → „⚠ neodpovídá“. | HR, TL | `IO:133-139, 363-383` |

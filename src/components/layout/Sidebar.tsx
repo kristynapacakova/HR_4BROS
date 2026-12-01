@@ -101,7 +101,6 @@ export function Sidebar({ isAdmin, isTL, userName, userEmail, teamMemberId, onCl
         {isTL && !isAdmin && (
           <>
             <p className="px-2.5 pt-6 pb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-white/55">Tým</p>
-            {navLink('/admin/leave-calendar', 'Docházka firmy', IconCalendar)}
             {navLink('/admin/tym-fakturace', 'Fakturace týmu', IconChart)}
           </>
         )}

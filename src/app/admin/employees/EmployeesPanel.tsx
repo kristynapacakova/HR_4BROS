@@ -6,6 +6,7 @@ import { EmployeesListHeader } from './EmployeesListHeader'
 import { TeamLeadCell } from './TeamLeadCell'
 import { RoleCell, IcoFieldsCell } from './PersonFieldsCell'
 import { UserStatusCell, useStatusFilter } from './UserStatusCell'
+import { PayEditor } from './PayEditor'
 import { usePersonOverrides } from '@/components/OfficeInvoices'
 import { officeAmountsOf } from '@/lib/fakturoid'
 import { SENIORITY_LEVELS, DEMO_EMPLOYEES, TEAM_DEPARTMENTS } from '@/lib/mock-data'
@@ -24,7 +25,7 @@ function tenure(start: Date): string {
   return m > 0 ? `${y} r ${m} m` : `${y} r`
 }
 
-/** Po týmech. Řádek: Uživatel | Pozice | Team lead | Ve firmě | Stav | rozbalit. Mzdu má Přehled odměn, dovolenou Trackdesk. */
+/** Po týmech. Řádek: Uživatel | Pozice | Team lead | Ve firmě | Stav | rozbalit. Po rozbalení role, odměna (od měsíce), OSVČ údaje a deaktivace. */
 const GRID = 'grid grid-cols-[minmax(220px,1.6fr)_minmax(180px,1.4fr)_minmax(150px,1fr)_96px_170px_28px] gap-4 items-center'
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -113,7 +114,7 @@ export function EmployeesPanel(_: { employees?: DemoEmployee[] }) {
 
                   <div className="flex justify-center text-center"><UserStatusCell person={emp} /></div>
 
-                  <button type="button" onClick={() => setOpenId(open ? null : emp.id)} aria-label={open ? 'Sbalit' : 'Upravit nastavení'} title="Role, OSVČ, deaktivace" className="text-navy/40 hover:text-navy">
+                  <button type="button" onClick={() => setOpenId(open ? null : emp.id)} aria-label={open ? 'Sbalit' : 'Upravit nastavení'} title="Role, odměna, OSVČ, deaktivace" className="text-navy/40 hover:text-navy">
                     <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
                   </button>
                 </div>
@@ -133,6 +134,7 @@ export function EmployeesPanel(_: { employees?: DemoEmployee[] }) {
                         </div>
                       )}
                     </div>
+                    <PayEditor person={emp} />
                   </div>
                 )}
               </li>
