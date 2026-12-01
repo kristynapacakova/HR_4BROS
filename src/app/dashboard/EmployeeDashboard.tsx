@@ -16,8 +16,8 @@ import { DOC_KINDS } from '@/lib/hr/documents'
 import { loadSignatory } from '@/lib/contract-signatory'
 
 /**
- * Dashboard pro zaměstnance a OSVČ: navy hlavička s úkoly a odpočtem do faktury/výplaty,
- * pod ní Lidé · Kalendář akcí · Novinky od HR. Bez částek — dá se otevřít před kýmkoli.
+ * Dashboard pro zaměstnance a OSVČ: navy hlavička s odpočtem do faktury/výplaty,
+ * pod ní Lidé · Kalendář akcí · To do list. Bez částek — dá se otevřít před kýmkoli.
  */
 export interface EmployeeDashData {
   meId?: string
@@ -43,8 +43,8 @@ export interface EmployeeDashData {
 const MONTHS_SHORT = ['led', 'úno', 'bře', 'dub', 'kvě', 'čvn', 'čvc', 'srp', 'zář', 'říj', 'lis', 'pro']
 /** Velikost fotky v hlavičce — stejná na Dashboardu i v Můj účet */
 export const HERO_PHOTO = 112
-/** kolik úkolů se vejde do hlavičky; zbytek po rozbalení */
-const VISIBLE_TODOS = 2
+/** kolik úkolů je v To do listu vidět hned; zbytek po rozbalení */
+const VISIBLE_TODOS = 4
 const rise = (i: number) => ({ animation: `fb-rise .5s cubic-bezier(.16,1,.3,1) ${i * 70}ms backwards` })
 
 function usePeople() {
@@ -199,7 +199,7 @@ export function EmployeeDashboard({ data, footer }: { data: EmployeeDashData; fo
     <div className="w-full space-y-5">
       {/* ── hlavička ── */}
       <section className="relative bg-navy text-white overflow-hidden min-h-[256px] flex flex-col">
-        <div className="flex-1 grid lg:grid-cols-[1fr_420px] gap-8 px-7 sm:px-9 pt-6 pb-[19px]">
+        <div className="flex-1 grid gap-8 px-7 sm:px-9 pt-6 pb-[19px]">
           <div className="flex flex-col gap-6 min-w-0">
             <div className="flex items-end gap-6">
               {meP ? <Avatar p={meP} size={HERO_PHOTO} fontSize={34} /> : <span className="flex-shrink-0 bg-white/10 flex items-center justify-center font-headline text-4xl" style={{ width: HERO_PHOTO, height: HERO_PHOTO }}>{data.initial}</span>}
@@ -215,35 +215,6 @@ export function EmployeeDashboard({ data, footer }: { data: EmployeeDashData; fo
             </div>
           </div>
 
-          {/* úkoly — bílý papír na navy; ukáže, kolik se vejde do výšky hlavičky, zbytek po rozbalení */}
-          {todos.length > 0 && (
-          <div className={`bg-white text-navy px-5 pt-3 pb-2 flex flex-col self-start ${showAll ? '' : 'max-h-[168px] overflow-hidden'}`}>
-            <div className="flex items-baseline justify-between mb-0.5">
-              <p className="font-headline text-[17px]" style={{ fontWeight: 600 }}>Čeká na tebe</p>
-              {todos.length > VISIBLE_TODOS ? (
-                <button type="button" onClick={() => setShowAll(v => !v)} className="text-xs font-semibold text-violet hover:underline">
-                  {showAll ? 'Sbalit' : `Všech ${todos.length} →`}
-                </button>
-              ) : (
-                <span className="text-xs text-navy/50">{todos.length ? `${todos.length} ${plural(todos.length, 'úkol', 'úkoly', 'úkolů')}` : ''}</span>
-              )}
-            </div>
-              <ul className="divide-y divide-[rgba(13,33,79,0.08)]">
-                {(showAll ? todos : todos.slice(0, VISIBLE_TODOS)).map((td, i) => (
-                  <li key={td.id}>
-                    <Link href={td.href} className="group flex items-center gap-3 py-2" style={rise(i)}>
-                      <span className="w-5 h-5 border-2 border-navy/30 flex-shrink-0 transition-colors group-hover:border-violet" />
-                      <span className="flex-1 min-w-0">
-                        <span className="block text-sm font-semibold truncate group-hover:text-violet">{td.label}</span>
-                        <span className="block text-[11px] text-navy/50 truncate">{td.hint}</span>
-                      </span>
-                      <span className="text-navy/30 group-hover:text-violet">→</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-          </div>
-          )}
         </div>
 
         {/* odpočet do faktury / výplaty */}
@@ -324,24 +295,33 @@ export function EmployeeDashboard({ data, footer }: { data: EmployeeDashData; fo
           )}
         </section>
 
-        {/* Novinky od HR */}
+        {/* To do list — úkoly (směrnice k potvrzení, smlouvy k podpisu, BOZP, povinnosti HR / TL) */}
         <section className="bg-white border border-[rgba(13,33,79,0.14)] flex flex-col" style={rise(2)}>
           <div className="p-6 pb-2">
-            <p className="kicker text-navy/55 mb-3">Novinky od HR</p>
-            <ul className="space-y-3">
-              {data.news.map(n => (
-                <li key={n.id}>
-                  <Link href="/smernice" className="group flex items-start gap-3">
-                    <span className="w-1 self-stretch bg-violet flex-shrink-0" />
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-[11px] text-navy/50">{n.category} · {n.date}</span>
-                      <span className="block text-sm font-semibold text-navy group-hover:text-violet">{n.title}</span>
-                    </span>
-                    {n.mine && <Tag cls="bg-gold text-navy">potvrdit</Tag>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div className="flex items-baseline justify-between mb-3">
+              <p className="kicker text-navy/55">To do list</p>
+              {todos.length > VISIBLE_TODOS ? (
+                <button type="button" onClick={() => setShowAll(v => !v)} className="text-xs font-semibold text-violet hover:underline">
+                  {showAll ? 'Sbalit' : `Všech ${todos.length} →`}
+                </button>
+              ) : todos.length > 0 && <span className="text-xs text-navy/50">{todos.length} {plural(todos.length, 'úkol', 'úkoly', 'úkolů')}</span>}
+            </div>
+            {todos.length === 0 ? <p className="text-sm text-navy/55">Všechno vyřízeno ✓</p> : (
+              <ul className="divide-y divide-[rgba(13,33,79,0.08)]">
+                {(showAll ? todos : todos.slice(0, VISIBLE_TODOS)).map((td, i) => (
+                  <li key={td.id}>
+                    <Link href={td.href} className="group flex items-center gap-3 py-2" style={rise(i)}>
+                      <span className="w-5 h-5 border-2 border-navy/30 flex-shrink-0 transition-colors group-hover:border-violet" />
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-semibold text-navy group-hover:text-violet">{td.label}</span>
+                        <span className="block text-[11px] text-navy/50">{td.hint}</span>
+                      </span>
+                      <span className="text-navy/30 group-hover:text-violet">→</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           {hr && data.hrContact && (
             <div className="mt-auto m-4 bg-alice p-4">

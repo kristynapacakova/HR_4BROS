@@ -89,7 +89,7 @@ Schvalování dovolené se přesunulo do **TrackDecku**, ale **integrace neexist
 - Pravidla: nemoc 1.–15. den × výpočet 14 dní.
 - Kalendář přidává absenci od HR jako „čeká na schválení“.
 
-## Dashboard — úkoly „Čeká na tebe“
+## Dashboard — To do list (úkoly)
 | Úkol | Podmínka | Kdo |
 |---|---|---|
 | Schval N dokladů k proplacení | čekající doklady (TL jen svůj tým) | HR, TL (⚠️ TL nemá kde schválit) |
@@ -103,7 +103,7 @@ Schvalování dovolené se přesunulo do **TrackDecku**, ale **integrace neexist
 
 Kontakt na HR (karta v Novinkách od HR): první člověk s rolí HR, tlačítka **„Napiš na Slacku“** (přímá zpráva — potřebuje Slack ID člověka, bez něj otevře aplikaci Slack) a **„Zavolat“** (telefon HR). Sama HR kartu nevidí.
 
-Další prvky: pozdrav podle denní doby, oslovení přezdívkou nebo 5. pádem, „Jsi s námi X“, odpočet faktury/výplaty, karty Lidé / Kalendář akcí / Novinky od HR + kontakt na HR. Bez částek peněz (lze otevřít před kýmkoli).
+Další prvky: pozdrav podle denní doby, oslovení přezdívkou nebo 5. pádem, „Jsi s námi X“, odpočet faktury/výplaty, karty Lidé / Kalendář akcí / To do list (všechny úkoly na jednom místě, dřív „Čeká na tebe“ a „Novinky od HR“) + kontakt na HR. Bez částek peněz (lze otevřít před kýmkoli).
 ⚠️ Úkoly HR „doklady“ a „zprávy“ čtou ukázková data, ne aktuální stav — po vyřízení nezmizí.
 
 ## Pravidla (stránka v hlavičce)

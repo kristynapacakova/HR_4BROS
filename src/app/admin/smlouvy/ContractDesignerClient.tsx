@@ -136,7 +136,7 @@ export function ContractDesignerClient() {
               <option value="">— vyber jednatele —</option>
               {DEMO_TEAM.map(m => <option key={m.id} value={m.id}>{m.name} — {m.position}</option>)}
             </select>
-            <span className="block text-[11px] text-navy/50 mt-1">Smlouvy odeslané k podpisu mu přijdou do Dashboardu (Čeká na tebe) a e-mailem.</span>
+            <span className="block text-[11px] text-navy/50 mt-1">Smlouvy odeslané k podpisu mu přijdou do Dashboardu (To do list) a e-mailem.</span>
           </label>
           {([['companyName', 'Obchodní firma'], ['companyIco', 'IČO'], ['companyAddress', 'Sídlo']] as const).map(([k, l]) => (
             <label key={k} className="block">

@@ -107,7 +107,7 @@ export default async function DashboardPage() {
   const startDate = user.startDate || new Date('2024-01-15')
   const data = await employeeDashData(session.user.id, session.user.email ?? '', user, tenureText(startDate))
 
-  // Stejný Dashboard pro všechny — HR a team leadi mají navíc své povinnosti v „Čeká na tebe“.
+  // Stejný Dashboard pro všechny — HR a team leadi mají navíc své povinnosti v „To do listu“.
   const n = (k: number, one: string, few: string, many: string) => `${k} ${k === 1 ? one : k < 5 ? few : many}`
   const roleTodos: EmployeeDashData['todos'] = []
   if (isAdmin || isTL) {

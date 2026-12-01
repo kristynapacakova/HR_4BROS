@@ -109,7 +109,7 @@ Obecná (Obecné), GDPR, BOZP, Benefity a odměňování, Onboardingová příru
 | Nevyplněná pole šablony se při vydání odstraní | |
 | Každou povinnou směrnici musí potvrdit **každý** (i HR a OSVČ, bez ohledu na `validFrom`) | ⚠️ rozhodnout: na koho se vztahuje (všichni / typy spolupráce), jestli i lidé s nástupem po platnosti, zda jde potvrdit před platností |
 | Statistika „X/15 odsouhlasilo“ | ⚠️ natvrdo 15 místo počtu lidí, počítá i nepovinné |
-| Dashboard: úkol „Odsouhlas směrnici“, Novinky od HR = 3 nejnovější | |
+| Dashboard: úkol „Odsouhlas směrnici“, směrnice k potvrzení jsou v To do listu | |
 | Datum v textu směrnice je volný text, nesvázaný s `validFrom` | ⚠️ |
 | ⚠️ Nová směrnice se k lidem nedostane a potvrzení se neukládají (jen do obnovení stránky) | |
 | Žádná notifikace o nové směrnici | rozhodnout |
