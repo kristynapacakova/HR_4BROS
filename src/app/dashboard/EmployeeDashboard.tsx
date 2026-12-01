@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { DEMO_TEAM } from '@/lib/mock-data'
 import { Avatar, personView, plural, useProfiles } from '@/app/team/teamPeople'
 import { toVocativeCz } from '@/lib/cz-vocative'
-import { DoneBurst, GiftBox } from './DashboardAnimations'
+import { DoneBurst, GiftBox, TenureCelebration } from './DashboardAnimations'
 import { bozpStatus } from '@/lib/hr/model'
 import { computePayNext, loadPaySchedule, PAY_SCHEDULE_CHANGED_EVENT, type PayNext } from '@/lib/pay-schedule'
 import { useIsActive } from '@/lib/user-status-client'
@@ -199,7 +199,7 @@ export function EmployeeDashboard({ data, footer }: { data: EmployeeDashData; fo
     <div className="w-full space-y-5">
       {/* ── hlavička ── */}
       <section className="relative bg-navy text-white overflow-hidden min-h-[256px] flex flex-col">
-        <div className="flex-1 grid gap-8 px-7 sm:px-9 pt-6 pb-[19px]">
+        <div className="flex-1 flex flex-wrap items-end justify-between gap-6 px-7 sm:px-9 pt-6 pb-[19px]">
           <div className="flex flex-col gap-6 min-w-0">
             <div className="flex items-end gap-6">
               {meP ? <Avatar p={meP} size={HERO_PHOTO} fontSize={34} /> : <span className="flex-shrink-0 bg-white/10 flex items-center justify-center font-headline text-4xl" style={{ width: HERO_PHOTO, height: HERO_PHOTO }}>{data.initial}</span>}
@@ -209,12 +209,12 @@ export function EmployeeDashboard({ data, footer }: { data: EmployeeDashData; fo
                 {data.subtitle && <p className="text-white/65 text-[15px] mt-1.5 flex items-center gap-2">{meP && <span className="w-2.5 h-2.5 flex-shrink-0" style={{ background: meP.color }} aria-hidden="true" />}{data.subtitle}</p>}
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <span className="bg-gold text-navy px-3 py-1.5 text-sm font-semibold">Jsi s námi {data.tenure}</span>
-              {todos.length === 0 && <span className="relative bg-mint text-navy px-3 py-1.5 text-sm font-semibold" style={{ animation: 'dash-pop .4s ease-out' }}>Všechno vyřízeno ✓<DoneBurst /></span>}
-            </div>
           </div>
 
+          <div className="flex flex-col items-end gap-2">
+            <TenureCelebration tenure={data.tenure} />
+            {todos.length === 0 && <span className="relative bg-mint text-navy px-3 py-1.5 text-sm font-semibold" style={{ animation: 'dash-pop .4s ease-out' }}>Všechno vyřízeno ✓<DoneBurst /></span>}
+          </div>
         </div>
 
         {/* odpočet do faktury / výplaty */}
