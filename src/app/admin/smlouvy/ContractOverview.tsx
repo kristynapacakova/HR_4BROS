@@ -1,12 +1,11 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Upload, Eye, Download, Trash2, X, ChevronDown, Search, Archive, ArchiveRestore } from 'lucide-react'
-import type { ComplianceRow } from '@/app/admin/plneni/ComplianceClient'
+import { Upload, Eye, Download, Trash2, X, Check, PenLine, ChevronDown, Search, Archive, ArchiveRestore } from 'lucide-react'
 import { DEMO_TEAM, TEAM_DEPARTMENTS, CONTRACT_TEMPLATES } from '@/lib/mock-data'
 import { isFlowItem, flowIdOf, removeFlowContract, archiveFlowContract } from '@/lib/contract-flow-client'
 import { useDocuments } from '@/lib/hr/documents-client'
-import { DOC_KINDS, TYPE_SHORT, kindType, isRequiredDocType } from '@/lib/hr/documents'
+import { DOC_KINDS, TYPE_SHORT, kindType, matchKind, isRequiredDocType, type DocKind, type PersonDocState } from '@/lib/hr/documents'
 import { useContractTemplates } from '@/lib/contract-template-client'
 import { printFlowContract } from '@/lib/print-contract'
 import { Avatar, personView, useProfiles } from '@/app/team/teamPeople'
@@ -22,23 +21,28 @@ const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(
 const TYPE_BY_EMPLOYMENT: Record<string, string> = { HPP: 'HPP', DPP: 'DPP', DPC: 'DPČ', ICO: 'IČO' }
 
 /* pravidla povinných dokumentů jsou společná pro celou aplikaci: src/lib/hr/documents.ts */
+type PState = PersonDocState
+const STATE_UI: Record<PState, { label: string; bar: string }> = {
+  missing: { label: 'Chybí dokument', bar: 'bg-navy' },
+  waiting: { label: 'Čeká na podpis', bar: 'bg-gold' },
+  ok: { label: 'V pořádku', bar: 'bg-[rgba(13,33,79,0.08)]' },
+}
 const daysTo = (d: Date) => Math.ceil((new Date(d).getTime() - Date.now()) / 86400000)
 
-/** malá značka chybějícího dokumentu v rozbaleném detailu */
-function MissingDot() { return <span className="w-2.5 h-2.5 bg-navy flex-shrink-0" /> }
+/** značky stavu dokumentu — stejné v buňkách i ve vysvětlivkách */
+function Mark({ kind, small }: { kind: 'ok' | 'sign' | 'missing' | 'na'; small?: boolean }) {
+  const box = small ? 'w-4 h-4' : 'w-7 h-7'
+  const ic = small ? 'w-3 h-3' : 'w-4 h-4'
+  if (kind === 'ok') return <span className={`${box} flex items-center justify-center text-navy/45`}><Check className={ic} /></span>
+  if (kind === 'sign') return <span className={`${box} flex items-center justify-center bg-gold text-navy`}><PenLine className={small ? 'w-2.5 h-2.5' : 'w-3.5 h-3.5'} /></span>
+  if (kind === 'missing') return <span className={`${box} flex items-center justify-center bg-navy text-white`}><X className={ic} /></span>
+  return <span className={`${box} flex items-center justify-center text-navy/20`}>–</span>
+}
 
-const GRID = 'grid grid-cols-[minmax(220px,1.2fr)_minmax(0,2.2fr)_96px_120px_28px] gap-3'
-const Tag = ({ tone, children, onClick, title }: { tone: 'bad' | 'wait'; children: React.ReactNode; onClick?: () => void; title?: string }) => (
-  <button type="button" onClick={onClick} title={title}
-    className={`text-[10px] font-bold uppercase tracking-[0.04em] px-1.5 py-0.5 whitespace-nowrap ${tone === 'bad' ? 'bg-navy text-white hover:bg-violet' : 'bg-gold text-navy hover:bg-navy hover:text-white'}`}>{children}</button>
-)
+const GRID = 'grid grid-cols-[minmax(190px,1.3fr)_repeat(6,104px)_minmax(120px,1fr)_80px] gap-2'
 
-/**
- * Přehled smluv a plnění všech uživatelů po týmech (jedna tabulka).
- * U každého jen to, co chybí nebo čeká (štítky), jinak „Vše podepsáno“; vedle směrnice a BOZP.
- * Rozbalení řádku = všechny dokumenty s akcemi (otevřít, stáhnout, archivovat, smazat).
- */
-export function ContractOverview({ compliance = [], onGoToSign }: { compliance?: ComplianceRow[]; onGoToSign?: () => void }) {
+/** Přehled smluv všech uživatelů po týmech — na první pohled vidět, co komu chybí nebo čeká na podpis. */
+export function ContractOverview() {
   const profiles = useProfiles()
   const { flow, docsOf, stateOf: docStateOf, kindOf, ctxOf } = useDocuments()
   const templates = useContractTemplates(CONTRACT_TEMPLATES)
@@ -48,8 +52,8 @@ export function ContractOverview({ compliance = [], onGoToSign }: { compliance?:
   const [showArchive, setShowArchive] = useState(false)
   const archive = (c: StoredContract, on: boolean) => (isFlowItem(c) ? archiveFlowContract(flowIdOf(c), on) : archiveStoredContract(c.id, on))
   const [query, setQuery] = useState('')
-  type F = 'problem' | 'all' | 'missing' | 'waiting' | 'ending' | 'other'
-  const [filter, setFilter] = useState<F>('all')
+  const [stateFilter, setStateFilter] = useState<PState | ''>('')
+  const [hideOk, setHideOk] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [upload, setUpload] = useState<{ personId: string; type?: string; name?: string } | null>(null)
@@ -57,184 +61,171 @@ export function ContractOverview({ compliance = [], onGoToSign }: { compliance?:
   const isActive = useIsActive()
   // neaktivní uživatelé (Admin → Uživatelé) se v přehledu neukazují; jejich smlouvy zůstávají uložené
   const TEAM = DEMO_TEAM.filter(m => isActive(m.id))
-  type M = typeof DEMO_TEAM[number]
   const of = (id: string) => docsOf(id, showArchive)
+  const stateOf = (m: typeof DEMO_TEAM[number]) => docStateOf(m).state
   const person = (id: string) => { const m = DEMO_TEAM.find(x => x.id === id)!; return personView(m, profiles[m.id]) }
-  const comp = (id: string) => compliance.find(r => r.id === id)
-  const endsIn = (m: M) => (m.contractTermType === 'URCITA' && m.contractEndDate ? daysTo(m.contractEndDate) : null)
-  const is = {
-    missing: (m: M) => docStateOf(m).state === 'missing',
-    waiting: (m: M) => docStateOf(m).state === 'waiting',
-    ending: (m: M) => { const d = endsIn(m); return d !== null && d <= 90 },
-    other: (m: M) => { const r = comp(m.id); return !!r && (r.directives.missing.length > 0 || (r.bozp.required && r.bozp.state !== 'OK')) },
-  }
-  const problem = (m: M) => is.missing(m) || is.waiting(m) || is.ending(m) || is.other(m)
-  const n = { missing: TEAM.filter(is.missing).length, waiting: TEAM.filter(is.waiting).length, ending: TEAM.filter(is.ending).length, other: TEAM.filter(is.other).length, problem: TEAM.filter(problem).length }
+  const counts = { missing: 0, waiting: 0, ok: 0 } as Record<PState, number>
+  TEAM.forEach(m => { counts[stateOf(m)]++ })
   const q = query.trim().toLowerCase()
   const people = [...TEAM]
     .filter(m => !q || m.name.toLowerCase().includes(q))
-    .filter(m => filter === 'all' ? true : filter === 'problem' ? problem(m) : is[filter](m))
+    .filter(m => !stateFilter || stateOf(m) === stateFilter)
+    .filter(m => !hideOk || stateOf(m) !== 'ok')
     .sort((a, b) => a.name.localeCompare(b.name, 'cs'))
 
-  /** štítky jen u toho, co chybí nebo čeká na podpis */
-  const DocTags = ({ m }: { m: M }) => {
-    const tags: React.ReactNode[] = []
-    DOC_KINDS.forEach(k => {
-      const st = kindOf(m, k)
-      if (st === 'missing' || st === 'outdated') {
-        const label = st === 'outdated' ? 'Mzdový výměr · nový' : `${k.label} · chybí`
-        const title = st === 'outdated' ? `Mzda se změnila od ${fmtDate(ctxOf(m).lastSalaryChange)} — nahraj nový výměr` : `${k.name(m.employmentType)} chybí — klikni a nahraj`
-        tags.push(<Tag key={k.key} tone="bad" title={title} onClick={() => setUpload({ personId: m.id, type: kindType(k, m.employmentType), name: k.name(m.employmentType) })}>{label}</Tag>)
-      } else if (st === 'waiting') {
-        tags.push(<Tag key={k.key} tone="wait" title="Čeká na podpis — otevřít" onClick={() => setOpenId(m.id)}>{k.label} · k podpisu</Tag>)
-      }
-    })
-    of(m.id).filter(c => !isRequiredDocType(c) && !c.archivedAt && c.status !== 'SIGNED').forEach(c =>
-      tags.push(<Tag key={c.id} tone="wait" title={c.name} onClick={() => setOpenId(m.id)}>{c.name.replace(/ —.*/, '')} · k podpisu</Tag>))
-    return tags.length ? <span className="flex flex-wrap gap-1.5">{tags}</span> : <span className="text-[12px] text-navy/40">Vše podepsáno</span>
+  /** buňka dokumentu — vždy ve stejném sloupci, ať jsou chybějící vidět pod sebou */
+  const DocCell = ({ m, k }: { m: typeof DEMO_TEAM[number]; k: DocKind }) => {
+    const st = kindOf(m, k)
+    const items = docsOf(m.id).filter(matchKind(k))
+    if (st === 'na') {
+      const why = k.key === 'office' ? 'Netýká se — bez kanceláře (remote)' : k.key === 'handover' ? 'Netýká se — nemá přidělený majetek' : 'Netýká se'
+      return <span className="flex justify-center" title={why}><Mark kind="na" /></span>
+    }
+    if (st === 'missing' || st === 'outdated') {
+      const since = ctxOf(m).lastSalaryChange
+      const title = st === 'outdated' ? `Nový mzdový výměr — mzda se změnila od ${fmtDate(since)}. Nahrát` : `${k.name(m.employmentType)} chybí — nahrát`
+      return (
+        <button type="button" onClick={() => setUpload({ personId: m.id, type: kindType(k, m.employmentType), name: k.name(m.employmentType) })} title={title} className="flex justify-center hover:opacity-80">
+          <Mark kind="missing" />
+        </button>
+      )
+    }
+    const waiting = items.find(c => c.status === 'UNSIGNED')
+    return st === 'waiting' && waiting
+      ? <button type="button" onClick={() => setOpenId(m.id)} title={`${waiting.name} — čeká na podpis`} className="flex justify-center hover:opacity-80"><Mark kind="sign" /></button>
+      : <span className="flex justify-center" title={`${items.map(c => c.name).join(', ')} — podepsáno`}><Mark kind="ok" /></span>
   }
-  const DirCell = ({ m }: { m: M }) => {
-    const r = comp(m.id)
-    if (!r) return <span />
-    const d = r.directives
-    return d.missing.length
-      ? <span title={`Nepotvrzeno: ${d.missing.join(', ')}`} className="text-[11px] font-bold bg-navy text-white px-1.5 py-0.5">{d.acknowledged}/{d.required}</span>
-      : <span className="text-[12px] text-navy/40">{d.acknowledged}/{d.required}</span>
-  }
-  const BozpCell = ({ m }: { m: M }) => {
-    const b = comp(m.id)?.bozp
-    if (!b || !b.required) return <span />
-    if (b.state === 'MISSING') return <span className="text-[10px] font-bold uppercase bg-navy text-white px-1.5 py-0.5">Chybí</span>
-    if (b.state === 'EXPIRED') return <span className="text-[10px] font-bold uppercase bg-navy text-white px-1.5 py-0.5">Propadlé</span>
-    if (b.state === 'EXPIRING') return <span className="text-[10px] font-bold uppercase bg-gold text-navy px-1.5 py-0.5">Za {b.daysLeft} dní</span>
-    return <span className="text-[12px] text-navy/40">do {b.validUntil ? new Date(b.validUntil).toLocaleDateString('cs-CZ', { month: 'numeric', year: '2-digit' }) : '—'}</span>
-  }
-
-  const strip: [F, string, string | number, string][] = [
-    ['problem', 'V pořádku', `${TEAM.length - n.problem} / ${TEAM.length}`, 'má vše splněno'],
-    ['missing', 'Chybí dokument', n.missing, 'nahrát nebo vystavit'],
-    ['waiting', 'Čeká na podpis', n.waiting, 'jednatel nebo uživatel'],
-    ['ending', 'Končí smlouva', n.ending, 'do 90 dní'],
-    ['other', 'Směrnice · BOZP', n.other, 'nepotvrzeno nebo školení'],
-  ]
 
   return (
     <div className="space-y-4">
-      {/* pruh s čísly — kliknutím filtruje */}
-      <div className="bg-navy text-white grid grid-cols-2 md:grid-cols-5">
-        {strip.map(([k, l, v, sub], i) => {
-          const on = filter === k
-          return (
-            <button key={k} type="button" onClick={() => setFilter(f => (f === k ? 'all' : k))} className={`text-left px-5 py-4 transition-colors ${i ? 'md:border-l border-white/10' : ''} ${on ? 'bg-white/10' : 'hover:bg-white/5'}`}>
-              <span className="kicker text-gold block">{l}</span>
-              <span className="block font-headline text-[26px] leading-tight mt-1" style={{ fontWeight: 600 }}>{v}</span>
-              <span className="block text-[11px] text-white/55">{on && k === 'problem' ? 'zobrazeno: je co řešit' : sub}</span>
-            </button>
-          )
-        })}
+      {/* souhrn — kliknutím filtruje */}
+      <div className="grid grid-cols-3 gap-3">
+        {(['missing', 'waiting', 'ok'] as PState[]).map(k => (
+          <button key={k} type="button" onClick={() => setStateFilter(f => (f === k ? '' : k))}
+            className={`text-left p-4 border transition-colors ${stateFilter === k ? 'border-navy bg-navy text-white' : 'border-[rgba(13,33,79,0.14)] bg-white text-navy hover:border-navy'}`}>
+            <span className="flex items-center gap-2 text-xs font-semibold"><span className={`w-3 h-3 ${STATE_UI[k].bar}`} />{STATE_UI[k].label}</span>
+            <span className="block font-headline text-[30px] leading-tight mt-1" style={{ fontWeight: 600 }}>{counts[k]}</span>
+            <span className={`text-[11px] ${stateFilter === k ? 'text-white/60' : 'text-navy/50'}`}>{counts[k] === 1 ? 'uživatel' : counts[k] < 5 && counts[k] > 0 ? 'uživatelé' : 'uživatelů'}</span>
+          </button>
+        ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex border border-[rgba(13,33,79,0.14)] bg-white">
-          {([['problem', `Je co řešit (${n.problem})`], ['all', `Všichni (${TEAM.length})`]] as [F, string][]).map(([k, l]) => (
-            <button key={k} type="button" onClick={() => setFilter(k)} className={`px-3 py-1.5 text-sm font-semibold ${filter === k ? 'bg-navy text-white' : 'text-navy/60 hover:text-navy'}`}>{l}</button>
-          ))}
-        </div>
-        <label className="relative flex-1 min-w-[200px] max-w-xs">
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="relative flex-1 min-w-[220px] max-w-sm">
           <Search className="w-4 h-4 text-navy/40 absolute left-3 top-1/2 -translate-y-1/2" />
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Hledat uživatele" className="w-full border border-[rgba(13,33,79,0.25)] bg-white pl-9 pr-3 py-2 text-sm text-navy focus:outline-none focus:border-violet" />
+        </label>
+        <label className="inline-flex items-center gap-2 text-sm text-navy cursor-pointer">
+          <input type="checkbox" checked={hideOk} onChange={e => setHideOk(e.target.checked)} className="w-4 h-4 accent-violet" />
+          Skrýt uživatele, kteří mají vše v pořádku
         </label>
         <label className="inline-flex items-center gap-2 text-sm text-navy cursor-pointer">
           <input type="checkbox" checked={showArchive} onChange={e => setShowArchive(e.target.checked)} className="w-4 h-4 accent-violet" />
           Zobrazit archiv
         </label>
-        <span className="flex-1" />
-        <button type="button" onClick={() => setUpload({ personId: '' })} className="inline-flex items-center gap-2 border border-[rgba(13,33,79,0.25)] bg-white text-navy px-4 py-2 text-sm font-semibold hover:border-navy"><Upload className="w-4 h-4" />Nahrát dokument</button>
-        {onGoToSign && <button type="button" onClick={onGoToSign} className="bg-gold text-navy px-4 py-2 text-[12px] font-bold uppercase tracking-[0.06em] hover:bg-navy hover:text-white">+ Nová smlouva</button>}
+        <button type="button" onClick={() => setUpload({ personId: '' })} className="ml-auto inline-flex items-center gap-2 bg-navy text-white px-4 py-2 text-sm font-semibold hover:bg-violet"><Upload className="w-4 h-4" />Nahrát smlouvu</button>
       </div>
 
-      {people.length === 0 && <p className="bg-white border border-[rgba(13,33,79,0.14)] px-5 py-6 text-sm text-navy/50 text-center">{filter === 'all' ? 'Nikdo neodpovídá hledání.' : 'Všechno splněno.'}</p>}
+      {people.length === 0 && <p className="bg-white border border-[rgba(13,33,79,0.14)] px-5 py-6 text-sm text-navy/50 text-center">Nikdo neodpovídá filtru.</p>}
 
       {TEAM_DEPARTMENTS.map(dept => {
         const all = TEAM.filter(m => m.department === dept)
         const members = people.filter(m => m.department === dept)
         if (!members.length) return null
-        const okCount = all.filter(m => !problem(m)).length
+        const states = all.map(stateOf)
+        const okCount = states.filter(s => s === 'ok').length
+        const problems = all.length - okCount
         const isCollapsed = collapsed[dept] ?? false
         return (
           <section key={dept} className="bg-white border border-[rgba(13,33,79,0.14)]">
+            {/* hlavička týmu se souhrnem */}
             <button type="button" onClick={() => setCollapsed(c => ({ ...c, [dept]: !isCollapsed }))}
-              className="w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-alice/40">
+              className="w-full flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-left hover:bg-alice/40">
               <span className="w-3 h-3 flex-shrink-0" style={{ background: departmentColor(dept) }} />
               <span className="font-headline text-navy text-[16px]" style={{ fontWeight: 600 }}>{dept}</span>
-              <span className="text-sm text-navy/55">{okCount} / {all.length} v pořádku</span>
-              <ChevronDown className={`w-4 h-4 text-navy/40 ml-auto transition-transform ${isCollapsed ? '-rotate-90' : ''}`} />
+              <span className="text-sm text-navy/55"><b className="text-navy">{okCount}</b> / {all.length} v pořádku</span>
+              {problems > 0
+                ? <span className="text-[10px] font-bold uppercase tracking-[0.06em] bg-navy text-white px-1.5 py-0.5">{problems} řešit</span>
+                : <span className="text-[11px] text-navy/45">✓ vše hotovo</span>}
+              <span className="flex gap-0.5 ml-auto">
+                {states.map((s, i) => <span key={i} className={`w-3 h-3 ${STATE_UI[s].bar}`} />)}
+              </span>
+              <ChevronDown className={`w-4 h-4 text-navy/40 transition-transform ${isCollapsed ? '-rotate-90' : ''}`} />
             </button>
 
             {!isCollapsed && (
-              <div className="overflow-x-auto"><div className="min-w-[760px]">
-                <div className={`${GRID} items-center px-5 py-2.5 border-t border-[rgba(13,33,79,0.08)] text-[10px] font-bold uppercase tracking-[0.05em] text-navy/50`}>
-                  <span>Uživatel</span><span>Smlouvy a dokumenty</span><span className="text-center">Směrnice</span><span className="text-center">BOZP</span><span />
+              <div className="overflow-x-auto"><div className="min-w-[1100px]">
+                {/* záhlaví sloupců */}
+                <div className={`${GRID} items-center px-5 py-3 border-t border-[rgba(13,33,79,0.08)] text-[11px] font-semibold whitespace-nowrap text-navy/50`}>
+                  <span>Uživatel</span>
+                  {DOC_KINDS.map(k => <span key={k.key} className="text-center">{k.label}</span>)}
+                  <span>Další dokumenty</span>
+                  <span />
                 </div>
                 <ul>
                   {members.map(m => {
                     const list = of(m.id)
+                    const extras = list.filter(c => !isRequiredDocType(c) && !c.archivedAt)
                     const expanded = openId === m.id
                     const missingKinds = DOC_KINDS.filter(k => ['missing', 'outdated'].includes(kindOf(m, k)))
-                    const d = endsIn(m)
+                    const endsIn = m.contractTermType === 'URCITA' && m.contractEndDate ? daysTo(m.contractEndDate) : null
                     return (
                       <li key={m.id} className="border-t border-[rgba(13,33,79,0.06)]">
-                        <div className={`${GRID} items-center px-5 py-2.5 hover:bg-alice/30`}>
+                        <div className={`${GRID} items-center px-5 py-2`}>
                           <button type="button" onClick={() => setOpenId(expanded ? null : m.id)} className="flex items-center gap-3 text-left group min-w-0">
                             <Avatar p={person(m.id)} size={32} fontSize={11} />
                             <span className="min-w-0">
                               <span className="block text-sm font-semibold text-navy truncate group-hover:text-violet">{m.name}</span>
-                              <span className="block text-[11px] text-navy/50 truncate"><b className="font-semibold text-navy/70">{TYPE_SHORT[m.employmentType]}</b> · {m.position}
-                                {d !== null && d <= 90 && <> · <span className={`font-semibold px-1 ${d < 0 ? 'bg-navy text-white' : 'bg-gold text-navy'}`}>{d < 0 ? 'smlouva skončila' : `končí za ${d} dní`}</span></>}
-                              </span>
+                              <span className="block text-[11px] text-navy/50 truncate"><b className="font-semibold text-navy/70">{TYPE_SHORT[m.employmentType]}</b> · {m.position}</span>
+                              {endsIn !== null && (
+                                <span className={`inline-block mt-0.5 text-[10px] font-bold uppercase tracking-[0.04em] px-1.5 py-0.5 ${endsIn < 0 ? 'bg-navy text-white' : endsIn <= 60 ? 'bg-gold text-navy' : 'text-navy/50'}`}
+                                  title={`Smlouva na dobu určitou do ${fmtDate(new Date(m.contractEndDate!).toISOString())}`}>
+                                  {endsIn < 0 ? 'Smlouva skončila' : endsIn <= 60 ? `Končí za ${endsIn} dní` : `do ${fmtDate(new Date(m.contractEndDate!).toISOString())}`}
+                                </span>
+                              )}
                             </span>
                           </button>
-                          <DocTags m={m} />
-                          <span className="text-center"><DirCell m={m} /></span>
-                          <span className="text-center"><BozpCell m={m} /></span>
-                          <button type="button" onClick={() => setOpenId(expanded ? null : m.id)} aria-label={expanded ? 'Sbalit' : 'Všechny dokumenty'} title="Všechny dokumenty" className="text-navy/40 hover:text-navy">
-                            <ChevronDown className={`w-4 h-4 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-                          </button>
+                          {DOC_KINDS.map(k => <DocCell key={k.key} m={m} k={k} />)}
+                          <span className="flex flex-wrap gap-1.5">
+                            {extras.length === 0 && <span className="text-[11px] text-navy/30">—</span>}
+                            {extras.map(c => (
+                              <button key={c.id} type="button" onClick={() => setOpenId(m.id)} title={c.name}
+                                className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 border max-w-[160px] ${c.status === 'SIGNED' ? 'border-[rgba(13,33,79,0.14)] text-navy/65' : 'border-gold bg-gold text-navy'}`}>
+                                {c.status === 'SIGNED' ? <Check className="w-3 h-3 flex-shrink-0" /> : <PenLine className="w-3 h-3 flex-shrink-0" />}
+                                <span className="truncate">{c.name.replace(/ —.*/, '')}</span>
+                              </button>
+                            ))}
+                          </span>
+                          <button type="button" onClick={() => setUpload({ personId: m.id })} title="Nahrát dokument" className="text-xs font-semibold text-navy/55 hover:text-violet inline-flex items-center gap-1"><Upload className="w-3.5 h-3.5" />Nahrát</button>
                         </div>
                         {expanded && (
                           <div className="px-5 pb-4">
-                            <div className="ml-11 bg-white border border-[rgba(13,33,79,0.1)]">
-                              <div className="flex items-center gap-3 px-4 py-2 border-b border-[rgba(13,33,79,0.08)]">
-                                <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-navy/55 flex-1">Všechny dokumenty</span>
-                                <button type="button" onClick={() => setUpload({ personId: m.id })} className="text-xs font-semibold text-navy/60 hover:text-violet inline-flex items-center gap-1"><Upload className="w-3.5 h-3.5" />Nahrát dokument</button>
-                              </div>
-                              <ul className="divide-y divide-[rgba(13,33,79,0.06)]">
-                                {list.length === 0 && missingKinds.length === 0 && <li className="px-4 py-3 text-sm text-navy/50">Zatím žádné dokumenty.</li>}
-                                {list.map(c => (
-                                  <li key={c.id} className={`flex flex-wrap items-center gap-3 px-4 py-2.5 ${c.archivedAt ? 'opacity-60' : ''}`}>
-                                    <span className="flex-1 min-w-[200px] text-sm text-navy"><b className="font-semibold">{c.name}</b> <span className="text-navy/50 text-xs">· {c.type}{c.signedAt ? ` · podepsáno ${fmtDate(c.signedAt)}` : ''} · nahráno {fmtDate(c.uploadedAt)}{c.archivedAt ? ` · archivováno ${fmtDate(c.archivedAt)}` : ''}</span></span>
-                                    {c.status !== 'SIGNED' && isFlowItem(c)
-                                      ? <span className="text-[10px] font-bold uppercase tracking-[0.06em] bg-gold text-navy px-1.5 py-0.5">{c.notes}</span>
-                                      : c.status === 'SIGNED'
-                                      ? <span className="text-[11px] text-navy/45">Podepsaná</span>
-                                      : <button type="button" onClick={() => updateStoredContract(c.id, { status: 'SIGNED', signedAt: new Date().toISOString().slice(0, 10) })} title="Označit jako podepsanou" className="text-[10px] font-bold uppercase tracking-[0.06em] bg-gold text-navy px-1.5 py-0.5 hover:bg-navy hover:text-white">Čeká na podpis · označit podepsanou</button>}
-                                    <button type="button" onClick={() => openDoc(c)} className="p-1 text-navy/50 hover:text-navy" title="Otevřít"><Eye className="w-4 h-4" /></button>
-                                    <button type="button" onClick={() => downloadDoc(c)} className="p-1 text-navy/50 hover:text-navy" title={isFlowItem(c) ? 'Stáhnout PDF' : 'Stáhnout'}><Download className="w-4 h-4" /></button>
-                                    <button type="button" onClick={() => archive(c, !c.archivedAt)} className="p-1 text-navy/45 hover:text-navy" title={c.archivedAt ? 'Vrátit z archivu' : 'Archivovat (skryje se, nezapočítává se, jde dohledat)'}>{c.archivedAt ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}</button>
-                                    {isFlowItem(c)
-                                      ? <button type="button" onClick={() => { if (confirm(c.status === 'SIGNED' ? `Smazat PODEPSANOU smlouvu „${c.name}“ u uživatele ${m.name}?\n\nZmizí i z jeho Dokumentů. Nejde to vrátit.` : `Smazat nepodepsanou smlouvu „${c.name}“ u uživatele ${m.name}?`)) removeFlowContract(flowIdOf(c)) }} className="p-1 text-navy/35 hover:text-navy" title="Smazat (jen HR)"><Trash2 className="w-4 h-4" /></button>
-                                      : <button type="button" onClick={() => { if (confirm(`Smazat „${c.name}“ u uživatele ${m.name}?\n\nSoubor zmizí i z jeho Dokumentů. Nejde to vrátit.`)) removeStoredContract(c.id) }} className="p-1 text-navy/35 hover:text-navy" title="Smazat (jen HR)"><Trash2 className="w-4 h-4" /></button>}
-                                  </li>
-                                ))}
-                                {missingKinds.map(k => (
-                                  <li key={k.key} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                                    <MissingDot />
-                                    <span className="flex-1 text-navy/60">{k.name(m.employmentType)} — chybí</span>
-                                    <button type="button" onClick={() => setUpload({ personId: m.id, type: kindType(k, m.employmentType), name: k.name(m.employmentType) })} className="text-xs font-semibold bg-navy text-white px-3 py-1.5 hover:bg-violet">Nahrát</button>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
+                            <ul className="ml-11 bg-white border border-[rgba(13,33,79,0.1)] divide-y divide-[rgba(13,33,79,0.06)]">
+                              {list.length === 0 && missingKinds.length === 0 && <li className="px-4 py-3 text-sm text-navy/50">Zatím žádné dokumenty.</li>}
+                              {list.map(c => (
+                                <li key={c.id} className={`flex flex-wrap items-center gap-3 px-4 py-2.5 ${c.archivedAt ? 'opacity-60' : ''}`}>
+                                  <span className="flex-1 min-w-[200px] text-sm text-navy"><b className="font-semibold">{c.name}</b> <span className="text-navy/50 text-xs">· {c.type}{c.signedAt ? ` · podepsáno ${fmtDate(c.signedAt)}` : ''} · nahráno {fmtDate(c.uploadedAt)}{c.archivedAt ? ` · archivováno ${fmtDate(c.archivedAt)}` : ''}</span></span>
+                                  {c.status !== 'SIGNED' && isFlowItem(c)
+                                    ? <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.06em] bg-gold text-navy px-1.5 py-0.5"><PenLine className="w-3 h-3" />{c.notes}</span>
+                                    : c.status === 'SIGNED'
+                                    ? <span className="inline-flex items-center gap-1 text-[11px] text-navy/55"><Check className="w-3 h-3" />Podepsaná</span>
+                                    : <button type="button" onClick={() => updateStoredContract(c.id, { status: 'SIGNED', signedAt: new Date().toISOString().slice(0, 10) })} title="Označit jako podepsanou" className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.06em] bg-gold text-navy px-1.5 py-0.5 hover:bg-navy hover:text-white"><PenLine className="w-3 h-3" />Čeká na podpis · označit ✓</button>}
+                                  <button type="button" onClick={() => openDoc(c)} className="p-1 text-navy/50 hover:text-navy" title="Otevřít"><Eye className="w-4 h-4" /></button>
+                                  <button type="button" onClick={() => downloadDoc(c)} className="p-1 text-navy/50 hover:text-navy" title={isFlowItem(c) ? 'Stáhnout PDF' : 'Stáhnout'}><Download className="w-4 h-4" /></button>
+                                  <button type="button" onClick={() => archive(c, !c.archivedAt)} className="p-1 text-navy/45 hover:text-navy" title={c.archivedAt ? 'Vrátit z archivu' : 'Archivovat (skryje se, nezapočítává se, jde dohledat)'}>{c.archivedAt ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}</button>
+                                  {isFlowItem(c)
+                                    ? <button type="button" onClick={() => { if (confirm(c.status === 'SIGNED' ? `Smazat PODEPSANOU smlouvu „${c.name}“ u uživatele ${m.name}?\n\nZmizí i z jeho Dokumentů. Nejde to vrátit.` : `Smazat nepodepsanou smlouvu „${c.name}“ u uživatele ${m.name}?`)) removeFlowContract(flowIdOf(c)) }} className="p-1 text-navy/35 hover:text-navy" title="Smazat (jen HR)"><Trash2 className="w-4 h-4" /></button>
+                                    : <button type="button" onClick={() => { if (confirm(`Smazat „${c.name}“ u uživatele ${m.name}?\n\nSoubor zmizí i z jeho Dokumentů. Nejde to vrátit.`)) removeStoredContract(c.id) }} className="p-1 text-navy/35 hover:text-navy" title="Smazat (jen HR)"><Trash2 className="w-4 h-4" /></button>}
+                                </li>
+                              ))}
+                              {missingKinds.map(k => (
+                                <li key={k.key} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                                  <Mark kind="missing" small />
+                                  <span className="flex-1 text-navy/60">{k.name(m.employmentType)} — chybí</span>
+                                  <button type="button" onClick={() => setUpload({ personId: m.id, type: kindType(k, m.employmentType), name: k.name(m.employmentType) })} className="text-xs font-semibold bg-navy text-white px-3 py-1.5 hover:bg-violet">Nahrát</button>
+                                </li>
+                              ))}
+                            </ul>
                           </div>
                         )}
                       </li>
@@ -247,10 +238,13 @@ export function ContractOverview({ compliance = [], onGoToSign }: { compliance?:
         )
       })}
 
-      <p className="text-[11px] text-navy/50">
-        <span className="font-bold uppercase bg-navy text-white px-1.5">Chybí</span> klikni a nahraj · <span className="font-bold uppercase bg-gold text-navy px-1.5">K podpisu</span> čeká na podpis · Vše podepsáno = povinné dokumenty podle typu spolupráce jsou hotové ·
-        Směrnice = potvrzeno z povinných · BOZP jen HPP, DPP, DPČ (platí 12 měsíců). Rozbalením řádku uvidíš všechny dokumenty.
-      </p>
+      {/* vysvětlivky */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] text-navy/55">
+        <span className="inline-flex items-center gap-1"><Mark kind="ok" small />podepsáno</span>
+        <span className="inline-flex items-center gap-1"><Mark kind="sign" small />čeká na podpis</span>
+        <span className="inline-flex items-center gap-1"><Mark kind="missing" small />chybí povinný dokument — klikni a nahraj</span>
+        <span className="inline-flex items-center gap-1"><Mark kind="na" small />netýká se</span>
+      </div>
 
       {upload && <UploadModal key={JSON.stringify(upload)} people={[...DEMO_TEAM].sort((a, b) => a.name.localeCompare(b.name, 'cs'))} presetPerson={upload.personId} presetType={upload.type} presetName={upload.name} onClose={() => setUpload(null)} />}
     </div>

@@ -10,7 +10,7 @@ import { useContractTemplates } from '@/lib/contract-template-client'
 import { placeholderLabel } from '@/lib/contract-doc'
 import { ContractDocPreview } from '@/components/ContractDocPreview'
 import { TemplateEditor } from './TemplateEditor'
-import type { ComplianceRow } from '../plneni/ComplianceClient'
+import { ComplianceClient, type ComplianceRow } from '../plneni/ComplianceClient'
 import { useAssets, assetsOf } from '@/lib/asset-client'
 import { personDataForContract, fillProfileFromContract } from '@/lib/profile-data-client'
 import { escapeHtml } from '@/lib/letterhead'
@@ -90,9 +90,7 @@ type CreateStep = 'pick-template' | 'fill-form'
 const CONTRACT_TYPES = ['HPP', 'DPP', 'DPC', 'ICO', 'Dodatek', 'Jiné']
 
 type TabId = 'prehled' | 'plneni' | 'sablony' | 'smlouvy' | 'archiv' | 'vizual'
-const TAB_IDS: TabId[] = ['prehled', 'sablony', 'smlouvy']
-/** staré odkazy: ?tab=prehled → Přehled, ?tab=vizual → Šablony a vizuál, ?tab=podpis → K podpisu */
-const TAB_ALIAS: Record<string, TabId> = { plneni: 'prehled', vizual: 'sablony', podpis: 'smlouvy' }
+const TAB_IDS: TabId[] = ['prehled', 'plneni', 'sablony', 'smlouvy', 'vizual']
 
 export function ContractsClient({ templates: baseTemplates, contracts: initialContracts, complianceRows = [], initialTab }: {
   templates: ContractTemplate[]
@@ -104,8 +102,7 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
   // vestavěné šablony + šablony nahrané / upravené HR
   const templates = useContractTemplates(baseTemplates)
   const [editing, setEditing] = useState<ContractTemplate | 'new' | null>(null)
-  const [tab, setTab] = useState<TabId>(TAB_IDS.includes(initialTab as TabId) ? (initialTab as TabId) : TAB_ALIAS[initialTab ?? ''] ?? 'prehled')
-  const [tplSub, setTplSub] = useState<'sablony' | 'vizual'>(initialTab === 'vizual' ? 'vizual' : 'sablony')
+  const [tab, setTab] = useState<TabId>(TAB_IDS.includes(initialTab as TabId) ? (initialTab as TabId) : 'prehled')
   // smlouvy vytvořené ze šablony se ukládají (ukázkové jen jako náhled)
   const seed = useMemo<FlowContract[]>(() => initialContracts.map(c => ({ ...c, personId: '', docType: 'HPP' })), [initialContracts])
   const contracts = useFlowContracts(seed)
@@ -270,7 +267,7 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
     <div className="space-y-5">
       {/* Tab bar */}
       <div className="flex gap-1 bg-white border border-[rgba(13,33,79,0.14)] p-1">
-        {([['prehled', 'Přehled'], ['smlouvy', 'K podpisu'], ['sablony', 'Šablony a vizuál']] as const).map(([id, label]) => (
+        {([['prehled', 'Přehled smluv'], ['plneni', 'Přehled plnění'], ['smlouvy', 'Nová ze šablony'], ['sablony', 'Šablony'], ['vizual', 'Vizuál PDF']] as const).map(([id, label]) => (
           <button
             key={id}
             onClick={() => { setTab(id); setCreateStep(null); setEditing(null) }}
@@ -279,28 +276,26 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
             }`}
           >
             {label}
-            {id === 'smlouvy' && contracts.some(c => c.status === 'PENDING_MANAGEMENT' || c.status === 'PENDING_EMPLOYEE') && (
-              <span className={`ml-1.5 text-[10px] font-bold px-1.5 py-0.5 ${tab === id ? 'bg-gold text-navy' : 'bg-gold text-navy'}`}>{contracts.filter(c => c.status === 'PENDING_MANAGEMENT' || c.status === 'PENDING_EMPLOYEE').length}</span>
-            )}
           </button>
         ))}
       </div>
 
       {/* Přehled všech smluv všech lidí + nahrání podepsané smlouvy */}
-      {tab === 'prehled' && <ContractOverview compliance={complianceRows} onGoToSign={() => { setTab('smlouvy'); openCreate() }} />}
+      {tab === 'prehled' && <ContractOverview />}
 
-      {/* Šablony */}
-      {tab === 'sablony' && !editing && (
-        <div className="flex border border-[rgba(13,33,79,0.14)] bg-white w-fit">
-          {([['sablony', 'Šablony smluv'], ['vizual', 'Vizuál PDF a jednatel']] as const).map(([k, l]) => (
-            <button key={k} type="button" onClick={() => setTplSub(k)} className={`px-3 py-1.5 text-sm font-semibold ${tplSub === k ? 'bg-navy text-white' : 'text-navy/60 hover:text-navy'}`}>{l}</button>
-          ))}
+      {/* Přehled plnění — kdo co dluží napříč smlouvami, směrnicemi a BOZP (souhrn; vyřizuje se v příslušné části) */}
+      {tab === 'plneni' && (
+        <div className="space-y-4">
+          <p className="text-sm text-navy/60">Kdo má co nesplněné — smlouvy a dokumenty, potvrzení směrnic, školení BOZP a blížící se konce smluv. Smlouvy vyřešíš v záložce Přehled smluv (klikni na buňku Smlouva), směrnice ve Správě směrnic.</p>
+          <ComplianceClient rows={complianceRows} onShowContracts={() => setTab('prehled')} />
         </div>
       )}
+
+      {/* Šablony */}
       {tab === 'sablony' && editing && (
         <TemplateEditor template={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
       )}
-      {tab === 'sablony' && !editing && tplSub === 'sablony' && (
+      {tab === 'sablony' && !editing && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-navy/60 flex-1 min-w-[240px]">Šablony smluv, ze kterých vytváříš smlouvy. Nahraj vlastní z Wordu nebo textu — vzhled dodá šablona 4Bros 2026 a vpravo hned uvidíš náhled.</p>
@@ -623,7 +618,7 @@ export function ContractsClient({ templates: baseTemplates, contracts: initialCo
       )}
 
       {/* Vizuál PDF */}
-      {tab === 'sablony' && !editing && tplSub === 'vizual' && <ContractDesignerClient />}
+      {tab === 'vizual' && <ContractDesignerClient />}
 
       {/* Archiv PDF */}
       {tab === 'archiv' && (

@@ -50,10 +50,8 @@ HR: Nová smlouva → šablona → formulář → „Uložit jako návrh“
 - Zaměstnanec simuluje podpis **vlastním certifikátem** (.p12/.pfx + PIN). Uloží se jen do obnovení stránky.
 - **K rozhodnutí:** jedna metoda podpisu (Signi / jiný poskytovatel), úroveň podpisu (prostý / zaručený / kvalifikovaný), **kdo podepisuje za firmu** (jednatel vs. HR), zpětná hlášení stavu (webhooky), uložení podepsaného PDF a auditní stopy.
 
-### Smlouvy (HR) — 3 záložky: Přehled · K podpisu · Šablony a vizuál
-- **Přehled** (`src/app/admin/smlouvy/ContractOverview.tsx`, výchozí): jedna tabulka po týmech místo dřívějšího Přehledu smluv + Přehledu plnění. Nahoře tmavý pruh s čísly (V pořádku x/y · Chybí dokument · Čeká na podpis · Končí smlouva do 90 dní · Směrnice · BOZP), klik filtruje; přepínač „Je co řešit / Všichni“, hledání, archiv.
-- Sloupce: Uživatel (u smlouvy na dobu určitou „končí za X dní“) · **Smlouvy a dokumenty** = štítky jen u toho, co chybí (tmavě, klik = nahrát) nebo čeká na podpis (žlutě), jinak „Vše podepsáno“ · Směrnice (potvrzeno / povinných) · BOZP (jen HPP, DPP, DPČ). Rozbalení řádku = všechny dokumenty s akcemi (otevřít, stáhnout, archivovat, smazat, nahrát).
-- **K podpisu**: rozpracované smlouvy ze šablony (návrh → jednatel → uživatel) a „Nová smlouva“. **Šablony a vizuál**: šablony smluv + vizuál PDF a jednatel. Staré odkazy `?tab=plneni` / `?tab=vizual` se přesměrují.
+### Přehled smluv + nahrání podepsané smlouvy (HR) — `src/app/admin/smlouvy/ContractOverview.tsx`
+- Admin → Smlouvy → **Přehled smluv** (výchozí záložka): všichni lidé a všechny jejich smlouvy v jedné tabulce, souhrn **Podepsané / Čeká na podpis / Lidé bez smlouvy v portálu** (klik filtruje), filtr podle člověka.
 - **Povinné dokumenty podle typu spolupráce** (NDA zvlášť nemáme, je součástí smlouvy):
   - HPP: smlouva na HPP, mzdový výměr, předávací protokol, GDPR.
   - IČO: smlouva o poskytování služeb, smlouva o nájmu kancelářského místa, zpracovatelská smlouva, předávací protokol, GDPR.

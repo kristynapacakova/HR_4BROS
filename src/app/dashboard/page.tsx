@@ -127,9 +127,9 @@ export default async function DashboardPage() {
     const count = (k: string) => all.filter(c => c.issues.some(i => i.kind === k)).length
     // za firmu podepisuje jednatel (úkol mu naskočí na Dashboardu), HR ne
     const ending = count('CONTRACT_ENDING') + count('CONTRACT_ENDED')
-    if (ending) roleTodos.push({ id: 'hr-exp-c', label: `Vyřeš ${n(ending, 'smlouvu, která končí', 'smlouvy, které končí', 'smluv, které končí')}`, hint: 'Na dobu určitou — prodloužit, nebo ukončit', href: '/admin/smlouvy?tab=prehled' })
+    if (ending) roleTodos.push({ id: 'hr-exp-c', label: `Vyřeš ${n(ending, 'smlouvu, která končí', 'smlouvy, které končí', 'smluv, které končí')}`, hint: 'Na dobu určitou — prodloužit, nebo ukončit', href: '/admin/smlouvy?tab=plneni' })
     const withIssues = all.filter(c => c.issues.some(i => i.owner === 'person')).length
-    if (withIssues) roleTodos.push({ id: 'hr-plneni', label: `${n(withIssues, 'člověk má', 'lidé mají', 'lidí má')} něco nesplněné`, hint: 'BOZP, směrnice, podpisy — přehled plnění', href: '/admin/smlouvy?tab=prehled' })
+    if (withIssues) roleTodos.push({ id: 'hr-plneni', label: `${n(withIssues, 'člověk má', 'lidé mají', 'lidí má')} něco nesplněné`, hint: 'BOZP, směrnice, podpisy — přehled plnění', href: '/admin/smlouvy?tab=plneni' })
   }
   data.todos = [...roleTodos, ...data.todos]
 
