@@ -6,7 +6,7 @@ Podrobnosti ke každé oblasti jsou v kapitolách 1–7.
 ## ✅ Hotové v demu (pravidla a vazby jsou v kódu)
 | Oblast | Pravidlo / funkce | Kde v kódu |
 |---|---|---|
-| Povinné dokumenty | Jeden zdroj pravidel pro Přehled smluv, Přehled plnění i Dashboard | `src/lib/hr/documents.ts` |
+| Povinné dokumenty | Jeden zdroj pravidel pro Smlouvy → Přehled (dokumenty, směrnice, BOZP v jedné tabulce) i Dashboard | `src/lib/hr/documents.ts` |
 | | HPP: smlouva, mzdový výměr, předávací protokol*, GDPR · IČO: smlouva o službách, nájem kanceláře**, zpracovatelská, předávací protokol*, GDPR · DPP/DPČ: dohoda, předávací protokol*, GDPR | |
 | | \* předávací protokol jen kdo má přidělený majetek · \*\* nájem jen kdo má kancelář (remote = netýká se) | |
 | | Po změně mzdy musí být nový mzdový výměr (jinak ✕ + úkol HR na Dashboardu) | `lastSalaryChangeOf` v `src/lib/hr/documents-client.ts` |
