@@ -50,8 +50,12 @@ HR: Nová smlouva → šablona → formulář → „Uložit jako návrh“
 - Zaměstnanec simuluje podpis **vlastním certifikátem** (.p12/.pfx + PIN). Uloží se jen do obnovení stránky.
 - **K rozhodnutí:** jedna metoda podpisu (Signi / jiný poskytovatel), úroveň podpisu (prostý / zaručený / kvalifikovaný), **kdo podepisuje za firmu** (jednatel vs. HR), zpětná hlášení stavu (webhooky), uložení podepsaného PDF a auditní stopy.
 
-### Přehled smluv + nahrání podepsané smlouvy (HR) — `src/app/admin/smlouvy/ContractOverview.tsx`
-- Admin → Smlouvy → **Přehled smluv** (výchozí záložka): všichni lidé a všechny jejich smlouvy v jedné tabulce, souhrn **Podepsané / Čeká na podpis / Lidé bez smlouvy v portálu** (klik filtruje), filtr podle člověka.
+### Smlouvy (HR) — záložky: Přehled · Nová ze šablony · Šablony · Vizuál PDF
+- **Přehled** (`src/app/admin/smlouvy/ContractOverview.tsx`, výchozí) sjednocuje dřívější Přehled smluv a Přehled plnění. Nahoře dvě čísla: **kolik dokumentů chybí** (tmavě) a **kolik čeká na vyřízení** (žlutě — podpis, končící smlouva do 90 dní, nepotvrzená směrnice, BOZP brzy vyprší). Klik na číslo vyfiltruje uživatele níže, druhý klik filtr zruší.
+- Lišta: hledání, „Skrýt uživatele, kteří mají vše v pořádku“, „Zobrazit archiv“, Nahrát smlouvu.
+- Uživatelé po týmech stejně jako stránka Tým Four Bros (portréty). **Žluté číslo** v rohu = kolik věcí je potřeba vyřešit (chybí nebo čeká); bez značky = vše hotovo.
+- Klik na uživatele otevře **složku**: nahoře „Potřeba vyřešit“, pod tím dokumenty po druzích (hlavní smlouva s **dodatky odsazenými pod ní**, mzdové výměry, nájem, zpracovatelská, předávací protokoly, GDPR, ostatní), nejnovější nahoře, chybějící s tlačítkem Nahrát; dále potvrzení směrnic a BOZP. U dokumentu: otevřít, stáhnout, archivovat, smazat, označit podepsanou.
+- Starý odkaz `?tab=plneni` vede na Přehled.
 - **Povinné dokumenty podle typu spolupráce** (NDA zvlášť nemáme, je součástí smlouvy):
   - HPP: smlouva na HPP, mzdový výměr, předávací protokol, GDPR.
   - IČO: smlouva o poskytování služeb, smlouva o nájmu kancelářského místa, zpracovatelská smlouva, předávací protokol, GDPR.

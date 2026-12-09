@@ -30,7 +30,7 @@ Převody: e-mail → člověk (`demoTeamIdFor`), persona → e-mail (`PERSONA_EM
 
 ## 1.3 Menu (`src/components/layout/Sidebar.tsx`)
 - **Všichni:** Dashboard, Můj účet, Schránka důvěry, Interní směrnice, Tým Four Bros.
-- **HR navíc (Administrace):** Admin panel, Přehled plnění, Smlouvy, Správa směrnic, Schránka důvěry (zprávy), Přehled odměn.
+- **HR navíc (Administrace):** Admin panel, Smlouvy (vč. plnění), Správa směrnic, Schránka důvěry (zprávy), Přehled odměn.
 - **TL navíc (Tým):** Docházka firmy, Fakturace týmu.
 - OSVČ nemá vlastní položky.
 - ⚠️ Mimo menu (jen přímou adresou): `/admin/leave-requests`, `/admin/leave-calendar` (pro HR), `/admin/benefity`, `/admin/vzdelavani`, `/documents`, `/payslips`, `/time-off`.
@@ -47,7 +47,7 @@ Legenda: ✅ plný přístup · 👁 jen čtení · 🔒 jen vlastní data · �
 | Tým, medailonek kolegy | 👁 všech, upravuje jen svůj | ← | ← | ← |
 | Schránka důvěry, Směrnice, Pravidla | ✅ | ✅ | ✅ | ✅ |
 | Admin panel (Analytika, Uživatelé, Majetek) | ✅ | ➖ | ➖ | ➖ |
-| Přehled plnění, Smlouvy, Správa směrnic, Schránka (zprávy), Přehled odměn, Benefity, Vzdělávání | ✅ | ➖ | ➖ | ➖ |
+| Smlouvy (vč. plnění), Správa směrnic, Schránka (zprávy), Přehled odměn, Benefity, Vzdělávání | ✅ | ➖ | ➖ | ➖ |
 | Žádosti o dovolenou | ✅ všechny | 🔒 jen svého týmu ⚠️ (API TL zakazuje) | ➖ | ➖ |
 | Docházka firmy (kalendář) | ✅ úpravy ⚠️ není v menu | 👁 **celá firma** (záměr?) | ➖ | ➖ |
 | Fakturace týmu | ➖ ⚠️ | ✅ jen OSVČ svého týmu | ➖ | ➖ |
