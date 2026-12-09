@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Upload, Eye, Download, Trash2, X, Search, Archive, ArchiveRestore, FileText } from 'lucide-react'
 import type { ComplianceRow } from '@/app/admin/plneni/ComplianceClient'
 import { DEMO_TEAM, TEAM_DEPARTMENTS, CONTRACT_TEMPLATES } from '@/lib/mock-data'
@@ -48,6 +48,9 @@ export function ContractOverview({ compliance = [] }: { compliance?: ComplianceR
   const [filter, setFilter] = useState<'miss' | 'wait' | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [upload, setUpload] = useState<{ personId: string; type?: string; name?: string } | null>(null)
+  // dokumenty jsou v prohlížeči — čísla a značky ukážeme až po načtení, ať neproblikne „vše chybí“
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
 
   const isActive = useIsActive()
   // neaktivní uživatelé (Admin → Uživatelé) se v přehledu neukazují; jejich smlouvy zůstávají uložené
@@ -96,7 +99,7 @@ export function ContractOverview({ compliance = [] }: { compliance?: ComplianceR
     return (
       <button type="button" onClick={() => setFilter(f => (f === k ? null : k))}
         className={`text-left px-5 py-4 flex items-center gap-4 transition-colors ${k === 'miss' ? 'bg-navy text-white hover:bg-[#1a2f63]' : 'bg-gold text-navy hover:bg-[#e6d800]'} ${on ? 'outline outline-4 outline-violet -outline-offset-4' : ''}`}>
-        <span className="font-headline text-[40px] leading-none" style={{ fontWeight: 600 }}>{n}</span>
+        <span className="font-headline text-[40px] leading-none" style={{ fontWeight: 600 }}>{ready ? n : '–'}</span>
         <span>
           <span className="block font-semibold text-[16px]">{plural(n, 'dokument', 'dokumenty', 'dokumentů')} {label}</span>
           <span className="block text-[12px] opacity-70">{on ? 'zobrazeno níže · klikem zrušíš' : sub}</span>
@@ -152,7 +155,7 @@ export function ContractOverview({ compliance = [] }: { compliance?: ComplianceR
                         <button key={m.id} type="button" onClick={() => setOpenId(m.id)} className="group flex flex-col justify-start self-start min-w-0 text-left">
                           <div className="relative w-full aspect-[3/4] overflow-hidden group-hover:outline group-hover:outline-2 group-hover:outline-navy" style={{ background: tintOf(p.color, 0.22) }}>
                             <PhotoFill p={p} />
-                            {n > 0 && <span title={`${n} k vyřízení (chybí nebo čeká)`} className="absolute top-1.5 right-1.5 min-w-[22px] text-center px-1.5 py-0.5 bg-gold text-navy text-[12px] font-bold">{n}</span>}
+                            {ready && n > 0 && <span title={`${n} k vyřízení (chybí nebo čeká)`} className="absolute top-1.5 right-1.5 min-w-[22px] text-center px-1.5 py-0.5 bg-gold text-navy text-[12px] font-bold">{n}</span>}
                           </div>
                           <p className="mt-2 text-center text-[13px] font-semibold text-navy leading-tight group-hover:text-violet transition-colors">{m.name}</p>
                           <p className="mt-1 text-center text-[9px] font-semibold uppercase tracking-[0.08em] text-navy/55 leading-tight">{m.position}</p>
